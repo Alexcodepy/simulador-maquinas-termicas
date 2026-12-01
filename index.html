@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Simulador de máquinas térmicas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+/* VOICE: libro de texto técnico, claro y preciso (estilo del Simulador de Diagramas de Fases).
+   IDEA: la lámina p-V del libro hecha manipulable: el gas recorre el ciclo, el pistón se mueve y la máquina muestra el flujo de energía.
+   PICTURE: diagrama p-V + pistón animado + esquema foco caliente / máquina / foco frío, en una fila.
+   COLOUR and TYPE: tokens del simulador de fases; caliente = magenta-rojo, frío = azul, adiabáticas = gris; datos azul, calculados naranja. IBM Plex.
+   LAYOUT: cabecera → casos → datos (rellena lo que sepas) → banco (p-V | fase y pistón | máquina) → cálculos → ejemplos y claves. */
+:root{
+  color-scheme:light;
+  --bg:#ffffff; --surface:#ffffff; --surface-2:#f4f6f8; --ink:#17202a; --ink-2:#465361; --muted:#6f7d8b; --rule:#d3dae0; --rule-2:#e4e9ed;
+  --accent:#1d5fa8; --accent-ink:#ffffff; --accent-soft:rgba(29,95,168,.10);
+  --molten:#e5621b; --molten-ink:#a3420c; --molten-soft:rgba(229,98,27,.09);
+  --c-liq:#b4225a; --c-sol:#1f72c0; --c-iso:#2b3a48; --c-solv:#7b4bb3; --c-trans:#0d8577; --c-lim:#8a96a3;
+  --z-liq:rgba(229,98,27,.14); --z-s1:rgba(31,114,192,.09); --z-s2:rgba(43,58,72,.06);
+  --f-display:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{background:#fff}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.5;overflow-x:clip}
+.wrap{max-width:1400px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-top:max(22px,env(safe-area-inset-top,0px));padding-bottom:max(48px,env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:16px}
+.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.eyebrow{font-family:var(--f-mono);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+h1{font-family:var(--f-display);font-weight:700;font-size:clamp(30px,4.6vw,46px);line-height:1.02;margin:6px 0 8px;letter-spacing:-.01em;text-wrap:balance}
+.lede{margin:0;max-width:78ch;color:var(--ink-2)}
+.tabs{display:flex;gap:4px;margin-top:16px;border-bottom:1px solid var(--rule);flex-wrap:wrap}
+.tabs button{font:600 14px var(--f-body);color:var(--ink);background:none;border:0;padding:10px 14px;border-bottom:2px solid var(--accent);margin-bottom:-1px;border-radius:6px 6px 0 0}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.view{display:flex;flex-direction:column;gap:16px}
+.sysbar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+@media (max-width:980px){.sysbar{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:620px){.sysbar{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.sysbtn{text-align:left;background:var(--surface);border:1px solid var(--rule);border-radius:9px;padding:10px 14px;cursor:pointer;color:var(--ink);display:flex;flex-direction:column;gap:2px;font-family:var(--f-body)}
+.sysbtn b{font:700 18px var(--f-display);letter-spacing:.01em}
+.sysbtn span{font-size:12.5px;color:var(--ink-2);line-height:1.3}
+.sysbtn[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+@media (max-width:480px){.sysbtn{padding:8px 10px}.sysbtn b{font-size:15.5px}.sysbtn span{font-size:11.5px}}
+.sysdesc{margin:0;color:var(--ink-2);max-width:110ch;font-size:14px}
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:14px;min-width:0}
+.h2{font:700 20px var(--f-display);margin:0;letter-spacing:.005em}
+.h3{font:600 12px var(--f-display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0}
+.pl-h{font:600 13px var(--f-display);letter-spacing:.05em;text-transform:uppercase;color:var(--ink-2)}
+.hint{font:400 12.5px var(--f-body);color:var(--muted);text-transform:none;letter-spacing:0}
+.btn{font:500 13.5px var(--f-body);padding:8px 13px;border-radius:7px;border:1px solid var(--rule);background:var(--surface);color:var(--ink);cursor:pointer;min-height:38px}
+.btn:hover{background:var(--surface-2)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);min-width:118px}
+.btn.primary:hover{filter:brightness(1.07)}
+.btn:disabled{opacity:.45;cursor:not-allowed;filter:none}
+.sel{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink-2)}
+select{font:13.5px var(--f-body);padding:6px 8px;border-radius:6px;border:1px solid var(--rule);background:var(--surface);color:var(--ink);min-height:34px;max-width:100%}
+.chk{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink-2);cursor:pointer}
+.chk input{accent-color:var(--accent)}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:8px;overflow:hidden;background:var(--surface);flex-wrap:wrap}
+.seg button{font:600 13.5px var(--f-body);padding:8px 14px;border:0;background:none;color:var(--ink-2);cursor:pointer;min-height:38px}
+.seg button+button{border-left:1px solid var(--rule)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+/* ---- datos ---- */
+.dhead{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.dhead .left{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+.fgroups{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media (max-width:1120px){.fgroups{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:600px){.fgroups{grid-template-columns:minmax(0,1fr)}}
+.fgroup{border:1px solid var(--rule-2);border-radius:9px;padding:10px 12px;display:flex;flex-direction:column;gap:9px;background:var(--surface)}
+.fgh{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:30px}
+.fgh select{min-height:30px;padding:3px 6px;font-size:12.5px}
+.field{display:grid;grid-template-columns:minmax(0,1fr) minmax(118px,46%);align-items:center;gap:8px}
+.field .fl{display:flex;flex-direction:column;line-height:1.2;min-width:0}
+.field .fl b{font:600 15px var(--f-body)}
+.field .fl small{font-size:11.5px;color:var(--muted)}
+.fin{position:relative;display:flex;align-items:center}
+.fin input{width:100%;font:500 15.5px var(--f-mono);font-variant-numeric:tabular-nums;padding:7px 46px 7px 9px;border:1.5px solid var(--rule);border-radius:7px;text-align:right;color:var(--ink);background:var(--surface);min-height:38px}
+.fin input::placeholder{color:#a7b1bb;font-size:13px}
+.fin .unit{position:absolute;right:9px;font:12px var(--f-mono);color:var(--muted);pointer-events:none}
+.fin .clr{position:absolute;left:-2px;top:-8px;width:20px;height:20px;border-radius:50%;border:1px solid var(--accent);background:#fff;color:var(--accent);font:600 13px/1 var(--f-body);cursor:pointer;display:none;padding:0}
+.field.user .fin input{border-color:var(--accent);background:var(--accent-soft)}
+.field.user .fin .clr{display:block}
+.field.calc .fin input{border-color:var(--molten);background:var(--molten-soft);color:var(--molten-ink)}
+.field.bad .fin input{border-color:var(--c-liq);background:rgba(180,34,90,.08);color:var(--c-liq)}
+.dfoot{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-top:12px}
+.status{flex:1 1 380px;border-radius:8px;padding:9px 12px;font-size:14px;background:var(--surface-2);color:var(--ink-2)}
+.status.ok{background:rgba(13,133,119,.08);color:#0a5f55}
+.status.miss{background:var(--surface-2)}
+.status.bad{background:rgba(180,34,90,.08);color:var(--c-liq)}
+.lg{display:flex;flex-wrap:wrap;gap:12px;font-size:12.5px;color:var(--ink-2)}
+.lg span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:14px;height:14px;border-radius:4px;border:1.5px solid;display:inline-block}
+details.gasd{margin-top:12px;border-top:1px solid var(--rule-2);padding-top:10px}
+details.gasd summary{cursor:pointer;font-size:13.5px;color:var(--ink-2)}
+.gasrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 18px;margin-top:10px}
+@media (max-width:760px){.gasrow{grid-template-columns:minmax(0,1fr)}}
+.ctl{display:flex;flex-direction:column;gap:4px;min-width:0}
+.ctl label{font-size:12.5px;color:var(--ink-2);display:flex;justify-content:space-between;gap:8px}
+.ctl output{font-family:var(--f-mono);color:var(--ink);font-weight:500;white-space:nowrap}
+/* ---- banco ---- */
+.bench{display:grid;grid-template-columns:minmax(0,1fr) 370px 300px;gap:14px;align-items:start}
+@media (max-width:1300px){.bench{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.bench .plotp{grid-column:1/-1}}
+@media (max-width:760px){.bench{grid-template-columns:minmax(0,1fr)}}
+.phead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 12px;align-items:baseline;margin-bottom:8px}
+.pctrl{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:6px}
+svg.plot{width:100%;height:clamp(360px,58vh,520px);display:block;user-select:none;-webkit-user-select:none}
+#dg{cursor:crosshair;touch-action:pan-y;border-radius:4px}
+#dg:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (max-width:620px){svg.plot{height:370px}}
+.note{margin:8px 0 0;font-size:12.5px;color:var(--muted);max-width:110ch}
+.axis{stroke:var(--ink-2);stroke-width:1}
+.grid{stroke:var(--rule-2);stroke-width:1}
+.tick{font:11px var(--f-mono);fill:var(--muted)}
+.vtick{font:600 12px var(--f-body);fill:var(--ink-2)}
+.axt{font:12px var(--f-body);fill:var(--ink-2)}
+.ln{fill:none;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round;pointer-events:none;transition:stroke-width .15s}
+.ln.hot{stroke:var(--c-liq)} .ln.cold{stroke:var(--c-sol)} .ln.ad{stroke:var(--c-iso)}
+.ln.on{stroke-width:4.6}
+.isog{fill:none;stroke-width:1.1;stroke-dasharray:4 4;opacity:.75}
+.isog.hot{stroke:var(--c-liq)} .isog.cold{stroke:var(--c-sol)}
+.drop{stroke:var(--c-lim);stroke-width:1;stroke-dasharray:3 4}
+.area-m{fill:var(--z-liq)} .area-r{fill:var(--z-s1)}
+.arr.hot{fill:var(--c-liq)} .arr.cold{fill:var(--c-sol)} .arr.ad{fill:var(--c-iso)}
+.kp{fill:var(--surface);stroke:var(--ink);stroke-width:1.6}
+.kp.on{fill:var(--accent);stroke:var(--accent)}
+.kpl{font:700 13px var(--f-body);fill:var(--ink);paint-order:stroke;stroke:#fff;stroke-width:3.5px;text-anchor:middle;dominant-baseline:central}
+.qlab{font:600 12.5px var(--f-body);paint-order:stroke;stroke:#fff;stroke-width:3.5px}
+.qlab.hot{fill:var(--c-liq)} .qlab.cold{fill:var(--c-sol)} .qlab.w{fill:var(--ink)}
+.vline{stroke:var(--accent);stroke-width:1.2;stroke-dasharray:4 4}
+.vsnap{stroke:var(--accent);stroke-width:1.6;opacity:.85}
+.hline{stroke:var(--ink-2);stroke-width:1;stroke-dasharray:2 4;opacity:.8}
+.pt{fill:var(--accent);stroke:#fff;stroke-width:2.5}
+.ptl{font:700 14px var(--f-body);fill:var(--accent);paint-order:stroke;stroke:#fff;stroke-width:3.5px}
+.placeholder{font:13.5px var(--f-body);fill:var(--muted)}
+.legend-inline{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--ink-2);margin:0 0 4px}
+.legend-inline span{display:inline-flex;align-items:center;gap:6px}
+.legend-inline i{display:inline-block;width:18px;height:0;border-top:2.2px solid}
+.legend-inline i.d{border-top-style:dashed;border-top-width:1.4px}
+/* fase */
+.phase{display:flex;flex-direction:column;gap:10px}
+.coord{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.coord div{display:flex;flex-direction:column;min-width:0}
+.coord span{font:600 11.5px var(--f-mono);color:var(--muted);text-transform:uppercase}
+.coord b{font:500 15.5px var(--f-mono);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:clip}
+.stack{display:grid;min-width:0}
+.stack>.pv{grid-area:1/1;visibility:hidden;min-width:0;display:flex;flex-direction:column;gap:10px}
+.stack>.pv.on{visibility:visible}
+.ptabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.ptabs button{border:0;background:#fff;padding:7px 4px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px;color:var(--ink-2);min-height:46px}
+.ptabs button+button{border-left:1px solid var(--rule)}
+.ptabs b{font:600 14px var(--f-mono)} .ptabs small{font-size:11.5px}
+.ptabs button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.ph-t{font:700 19px var(--f-display);margin:0}
+.chip{align-self:flex-start;font:600 13px var(--f-body);padding:4px 10px;border-radius:999px;border:1px solid var(--rule);background:var(--surface-2)}
+.chip.hot{background:rgba(180,34,90,.10);border-color:transparent;color:var(--c-liq)}
+.chip.cold{background:rgba(31,114,192,.10);border-color:transparent;color:var(--c-sol)}
+.chip.ad{background:var(--z-s2)}
+.phase p{margin:0;font-size:14px}
+.signs{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:3px 8px;font-size:13.5px;margin:0}
+.signs dt{font:500 13px var(--f-mono);color:var(--muted)} .signs dd{margin:0}
+.signs .v{font-family:var(--f-mono);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.prog{height:5px;border-radius:3px;background:var(--surface-2);overflow:hidden}
+.prog i{display:block;height:100%;background:var(--accent)}
+.prow{display:grid;grid-template-columns:124px minmax(0,1fr);gap:12px;align-items:center}
+svg#ps{width:124px;height:230px;display:block}
+.prow p{font-size:13px;color:var(--ink-2);margin:0}
+.real{font-size:13px;color:var(--ink-2);background:var(--surface-2);border-radius:8px;padding:8px 10px}
+math{font-size:1.05em}
+math[display="block"]{margin:4px 0}
+.mbox{background:var(--surface-2);border-radius:8px;padding:6px 10px;overflow-x:auto;margin:4px 0}
+/* máquina */
+svg#mc{width:100%;height:340px;display:block}
+.fbox{stroke-width:1.6}
+.fbox.hot{fill:rgba(180,34,90,.07);stroke:var(--c-liq)} .fbox.cold{fill:rgba(31,114,192,.07);stroke:var(--c-sol)}
+.ftxt{font:600 13.5px var(--f-body);fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+.ftxt2{font:400 11.5px var(--f-mono);fill:var(--ink-2);text-anchor:middle;dominant-baseline:central}
+.mcirc{fill:rgba(13,133,119,.14);stroke:var(--c-trans);stroke-width:2}
+.mctxt{font:600 12px var(--f-mono);fill:var(--c-trans);text-anchor:middle;dominant-baseline:central}
+.marr{transition:opacity .2s}
+.marr.hot{fill:var(--c-liq)} .marr.cold{fill:var(--c-sol)} .marr.w{fill:var(--c-trans)}
+.marr.dim{opacity:.28}
+.mlab{font:600 13px var(--f-body);fill:var(--ink)}
+.mval{font:500 12px var(--f-mono);fill:var(--ink-2)}
+.useful{font:600 10.5px var(--f-display);letter-spacing:.08em;fill:var(--molten)}
+.small{font-size:12.5px;color:var(--muted);margin:0}
+.small a{color:var(--accent)}
+.mtxt{font-size:13.5px;color:var(--ink-2);margin:8px 0 0}
+/* cálculos */
+.calcgrid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start;margin-top:10px}
+@media (max-width:900px){.calcgrid{grid-template-columns:minmax(0,1fr)}.calcgrid .bigc{order:-1}}
+.steps{display:flex;flex-direction:column;gap:12px}
+.step h3{font:600 13px var(--f-display);letter-spacing:.05em;text-transform:uppercase;color:var(--ink-2);margin:0 0 2px}
+.step p{margin:0;font-size:13.5px;color:var(--ink-2);max-width:80ch}
+.tag{text-transform:none;font:600 10.5px var(--f-mono);letter-spacing:.04em;padding:1px 6px;border-radius:4px;margin-left:6px;vertical-align:1px}
+.tag.u{background:var(--accent-soft);color:var(--accent)} .tag.c{background:var(--molten-soft);color:var(--molten-ink)}
+.bigr{background:var(--surface-2);border-radius:8px;padding:12px 14px}
+.bigr .lab{font:600 12px var(--f-display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.bigr .val{font:500 44px var(--f-mono);letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums}
+.bigr .sub{font-size:13px;color:var(--ink-2)}
+.meter{height:8px;border-radius:4px;background:var(--surface);border:1px solid var(--rule);overflow:hidden;margin-top:8px}
+.meter i{display:block;height:100%;background:var(--molten)}
+.tables{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px;margin-top:16px}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--rule-2);white-space:nowrap}
+th{font:600 11.5px var(--f-mono);text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+td.num,th.num{text-align:right;font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+tr.tot td{border-top:1.5px solid var(--ink-2);font-weight:600}
+tr.on td{background:var(--accent-soft)}
+.caption{font:600 13px var(--f-display);letter-spacing:.05em;text-transform:uppercase;color:var(--ink-2);margin:0 0 6px}
+.warn{background:rgba(180,34,90,.08);border-radius:8px;padding:9px 11px;font-size:13.5px;color:var(--c-liq);margin:0}
+/* inferior */
+.lower{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;align-items:start}
+.alloys{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin:10px 0 12px}
+.abtn{text-align:left;font:500 13px var(--f-body);padding:8px 10px;border-radius:8px;border:1px solid var(--rule);background:var(--surface);color:var(--ink);cursor:pointer;display:flex;flex-direction:column;gap:1px}
+.abtn small{font:12px var(--f-mono);color:var(--muted)}
+.abtn[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.detail{font-size:14px;display:flex;flex-direction:column;gap:8px}
+.detail h4{font:700 17px var(--f-display);margin:0}
+.detail p{margin:0;max-width:70ch}
+.keys{margin:10px 0 0;padding-left:18px;font-size:14px;display:flex;flex-direction:column;gap:7px}
+.keys b{font-weight:600}
+@media (prefers-reduced-motion:reduce){.ln,.marr{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Tecnología e Ingeniería · 2.º Bachillerato · Máquinas térmicas</div>
+    <h1>Máquinas térmicas y ciclo de Carnot</h1>
+    <p class="lede">Rellena los datos que conozcas (como en un problema) y el simulador calcula el resto: dibuja el ciclo de Carnot en el diagrama p‑V, mueve el pistón fase a fase, muestra el flujo de energía de la máquina y desarrolla los cálculos hasta el rendimiento ideal.</p>
+    <div class="tabs" role="tablist"><button role="tab" aria-selected="true" id="tab-sim">Simulador del ciclo</button></div>
+  </header>
+
+  <section class="view" role="tabpanel" aria-labelledby="tab-sim">
+    <div class="sysbar" id="sysbar"></div>
+    <p class="sysdesc" id="sysdesc"></p>
+
+    <!-- DATOS -->
+    <section class="panel" aria-labelledby="dataH">
+      <div class="dhead">
+        <div class="left">
+          <h2 class="h2" id="dataH">Datos del problema</h2>
+          <div class="seg" id="modeSeg" role="group" aria-label="Tipo de máquina">
+            <button data-mode="motor">Motor térmico</button>
+            <button data-mode="frigo">Máquina frigorífica</button>
+            <button data-mode="bomba">Bomba de calor</button>
+          </div>
+        </div>
+        <div class="lg"><span><i class="sw" style="border-color:var(--accent);background:var(--accent-soft)"></i>Tu dato</span><span><i class="sw" style="border-color:var(--molten);background:var(--molten-soft)"></i>Calculado</span><span><i class="sw" style="border-color:var(--rule)"></i>Desconocido</span></div>
+      </div>
+      <div class="fgroups" id="fgroups"></div>
+      <div class="dfoot">
+        <div class="status" id="status" role="status"></div>
+        <button class="btn" id="clearBtn">Vaciar datos</button>
+      </div>
+      <details class="gasd">
+        <summary>Gas del cilindro (solo cambia la forma del dibujo, no los resultados del problema)</summary>
+        <div class="gasrow">
+          <label class="sel" for="gas"><span>Gas</span><select id="gas"><option value="1.6666667">Monoatómico (γ = 5/3)</option><option value="1.4">Diatómico, aire (γ = 7/5)</option></select></label>
+          <div class="ctl"><label for="rR"><span>Expansión isotérmica V<sub>2</sub>/V<sub>1</sub></span><output id="rOut"></output></label><input type="range" id="rR" min="1.2" max="6" step="0.05"></div>
+          <div class="ctl"><label for="pR"><span>Presión máxima p<sub>1</sub></span><output id="pOut"></output></label><input type="range" id="pR" min="100" max="5000" step="50"></div>
+        </div>
+      </details>
+    </section>
+
+    <!-- BANCO -->
+    <div class="bench">
+      <section class="panel plotp">
+        <div class="phead"><span class="pl-h">Diagrama p‑V del ciclo</span><span class="hint">arrastra el punto b por el ciclo o toca un tramo</span></div>
+        <div class="pctrl">
+          <button class="btn primary" id="playBtn">Animar ciclo</button>
+          <button class="btn" id="resetBtn">Volver al punto 1</button>
+          <label class="sel" for="speed"><span>Velocidad</span><select id="speed"><option value="4">Lenta</option><option value="2.2" selected>Normal</option><option value="1">Rápida</option></select></label>
+          <label class="sel" for="viewSel"><span>Vista</span><select id="viewSel"><option value="schem">Ajustada (como el libro)</option><option value="fit">Real, ajustada al ciclo</option><option value="origin">Real, ejes desde 0</option><option value="log">Real, logarítmica</option></select></label>
+          <label class="chk"><input type="checkbox" id="magnetIn" checked> Imán en los puntos 1‑4</label>
+        </div>
+        <div class="legend-inline" id="plotLegend"></div>
+        <svg id="dg" class="plot" tabindex="0" role="application" aria-label="Diagrama presión-volumen del ciclo de Carnot. Flechas: mover el punto b; Mayús: paso grande; barra espaciadora: animar o pausar"></svg>
+        <p class="note" id="plotNote"></p>
+      </section>
+
+      <section class="panel phase">
+        <div class="coord" id="coord"><div><span>p</span><b id="cP">—</b></div><div><span>V</span><b id="cV">—</b></div><div><span>T</span><b id="cT">—</b></div></div>
+        <div class="ptabs" id="ptabs" role="group" aria-label="Fases del ciclo"></div>
+        <div class="prog"><i id="prog"></i></div>
+        <div class="stack" id="phStack" aria-live="polite"></div>
+        <div class="prow"><svg id="ps" viewBox="0 0 124 230" role="img" aria-label="Cilindro con pistón"></svg><div class="stack" id="psStack"></div></div>
+        <div class="stack" id="realStack"></div>
+      </section>
+
+      <section class="panel">
+        <div class="pl-h" id="machTitle">Diagrama de la máquina</div>
+        <svg id="mc" role="img" aria-label="Esquema de la máquina con los focos y los flujos de energía"></svg>
+        <p class="mtxt" id="machTxt"></p>
+        <p class="small" style="margin-top:6px">El grosor de cada flecha es proporcional a la energía; se resalta la que actúa en la fase actual.</p>
+      </section>
+    </div>
+
+    <!-- CÁLCULOS -->
+    <section class="panel">
+      <h2 class="h2">Cálculos paso a paso</h2>
+      <div class="calcgrid">
+        <div class="steps" id="calcSteps"></div>
+        <div class="bigc" id="calcBig"></div>
+      </div>
+      <div class="tables">
+        <div class="tbl"><p class="caption">Estados del gas en los vértices</p><table id="tStates"></table></div>
+        <div class="tbl"><p class="caption">Balance por fases (Q = W + ΔU)</p><table id="tBal"></table></div>
+      </div>
+      <p class="note">Criterio de signos del libro: Q &gt; 0 si el gas absorbe calor; W &gt; 0 si el gas realiza trabajo sobre el exterior. En un ciclo ΔU = 0, así que el calor neto es igual al trabajo neto.</p>
+    </section>
+
+    <div class="lower">
+      <section class="panel"><h2 class="h2">Ejemplos reales</h2><div class="alloys" id="exList"></div><div class="detail" id="exDetail"></div></section>
+      <section class="panel"><h2 class="h2">Claves para no fallar</h2>
+        <ol class="keys">
+          <li><b>Siempre en kelvin.</b> η = 1 − T<sub>f</sub>/T<sub>c</sub> solo vale con temperaturas absolutas: con °C el resultado sale mal (510 °C y 170 °C darían un 67 % en vez del 43,4 % correcto).</li>
+          <li><b>Q<sub>f</sub>/Q<sub>c</sub> = T<sub>f</sub>/T<sub>c</sub> solo para máquinas reversibles</b> (Carnot). En una máquina real Q<sub>f</sub>/Q<sub>c</sub> es mayor y el rendimiento menor.</li>
+          <li><b>Carnot es el techo.</b> Ninguna máquina entre los mismos focos rinde más; los valores reales siempre quedan por debajo.</li>
+          <li><b>El rendimiento no depende del gas ni del tamaño del ciclo.</b> Cambia el gas, p<sub>1</sub> o V<sub>2</sub>/V<sub>1</sub>: el diagrama cambia, η no.</li>
+          <li><b>Un COP mayor que 1 no viola nada.</b> La frigorífica y la bomba de calor no crean energía: la trasladan del foco frío al caliente gastando W.</li>
+          <li><b>Potencia = energía por ciclo × ciclos por segundo.</b> Si el dato viene «por minuto», 1 ciclo/min = 1/60 s⁻¹.</li>
+        </ol>
+      </section>
+    </div>
+  </section>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const R=8.314462618, K0=273.15;
+
+/* ---------- formato (coma decimal) ---------- */
+function fnum(v,d=1){ if(v==null||!isFinite(v)) return '—'; let s=Number(v).toLocaleString('es-ES',{minimumFractionDigits:d,maximumFractionDigits:d}); if(/^-0(,0+)?$/.test(s)) s=s.slice(1); return s.replace('-','−'); }
+function ftrim(v,d=2){ if(v==null||!isFinite(v)) return '—'; let s=Number(v).toLocaleString('es-ES',{minimumFractionDigits:0,maximumFractionDigits:d}); if(/^-0$/.test(s)) s='0'; return s.replace('-','−'); }
+const fmt=fnum;
+const dE=a=>{a=Math.abs(a); return a>=100?0:a>=10?1:a>=1?2:3;};
+const fT=K=>ftrim(K,2)+' K', fTC=K=>ftrim(K-K0,2)+' °C';
+function fP(p){ return p<1e6 ? fnum(p/1e3, p<1e4?2:1)+' kPa' : fnum(p/1e6, p<1e7?3:2)+' MPa'; }
+function fV(v){ if(v<1){const L=v*1e3; return fnum(L, L<1?4:L<10?3:L<100?2:1)+' L';} return fnum(v, v<10?3:v<100?2:1)+' m³'; }
+function parseNum(s){ s=String(s).trim().replace(/\s/g,'').replace('−','-'); if(!s) return null; if(s.includes(',')){ s=s.replace(/\./g,'').replace(',','.'); } const v=Number(s); return isFinite(v)?v:NaN; }
+
+/* ---------- modelo físico (funciones puras) ---------- */
+function model(inp){
+  const {mode,Tc,Tf,E,g,r,p1,f}=inp;
+  if(!(Tf>0)) return {ok:false,err:'La temperatura del foco frío debe ser mayor que 0 K (cero absoluto).'};
+  if(!(Tc>Tf)) return {ok:false,err:'El foco caliente debe estar a mayor temperatura que el foco frío (Tc > Tf).'};
+  if(!(E>0)) return {ok:false,err:'El calor Qc debe ser positivo.'};
+  const lnr=Math.log(r), nR=E/(Tc*lnr);
+  const Qc=E, Qf=nR*Tf*lnr, W=Qc-Qf, k=(Tc/Tf)**(1/(g-1)), V1=nR*Tc/p1;
+  const V=[V1,V1*r,V1*r*k,V1*k], T=[Tc,Tc,Tf,Tf], P=V.map((v,i)=>nR*T[i]/v);
+  const rev=mode!=='motor';
+  const segs= rev? [[0,3,'ad'],[3,2,'iso'],[2,1,'ad'],[1,0,'iso']] : [[0,1,'iso'],[1,2,'ad'],[2,3,'iso'],[3,0,'ad']];
+  const phases=segs.map(([a,b,type])=>{ const Ta=T[a],Tb=T[b]; let Q,Wg,dU;
+    if(type==='iso'){Wg=nR*Ta*Math.log(V[b]/V[a]);Q=Wg;dU=0;} else {dU=nR/(g-1)*(Tb-Ta);Q=0;Wg=-dU;}
+    return {a,b,type,kind:type==='ad'?'ad':(Ta===Tc?'hot':'cold'),Ta,Tb,Q,W:Wg,dU,exp:V[b]>V[a]}; });
+  return {ok:true,...inp,nR,n:nR/R,lnr,Qc,Qf,W,k,V,T,P,phases,rev,eta:1-Tf/Tc,copF:Tf/(Tc-Tf),copB:Tc/(Tc-Tf),Pw:W*f};
+}
+function stateAt(m,s){
+  s=((s%4)+4)%4; const i=Math.min(3,Math.floor(s)), t=s-i, ph=m.phases[i];
+  const Va=m.V[ph.a],Vb=m.V[ph.b], V=Va*(Vb/Va)**t;
+  const T= ph.type==='iso'?ph.Ta : ph.Ta*(Va/V)**(m.g-1), p=m.nR*T/V; let Q,W,dU;
+  if(ph.type==='iso'){W=m.nR*T*Math.log(V/Va);Q=W;dU=0;} else {dU=m.nR/(m.g-1)*(T-ph.Ta);Q=0;W=-dU;}
+  return {i,t,V,T,p,Q,W,dU,ph};
+}
+
+/* ---------- resolutor: rellena lo que falta a partir de lo que sabes ---------- */
+// Magnitudes (SI): Tc, Tf [K]; eta (=1−Tf/Tc, también define el COP); Qc, W, Qf [J por ciclo]; f [ciclos/s]; P [W]
+const RULES={
+  eta_T:['eta',['Tc','Tf'],v=>1-v.Tf/v.Tc],
+  Tf_eta:['Tf',['Tc','eta'],v=>v.Tc*(1-v.eta)],
+  Tc_eta:['Tc',['Tf','eta'],v=>v.Tf/(1-v.eta)],
+  W_Pf:['W',['P','f'],v=>v.P/v.f],
+  W_eta:['W',['Qc','eta'],v=>v.eta*v.Qc],
+  Qc_W:['Qc',['W','eta'],v=>v.W/v.eta],
+  W_cop:['W',['Qf','eta'],v=>v.Qf*v.eta/(1-v.eta)],
+  Qf_Wcop:['Qf',['W','eta'],v=>v.W*(1-v.eta)/v.eta],
+  Qc_Qf:['Qc',['Qf','eta'],v=>v.Qf/(1-v.eta)],
+  Qf_Qc:['Qf',['Qc','eta'],v=>v.Qc*(1-v.eta)],
+  W_QQ:['W',['Qc','Qf'],v=>v.Qc-v.Qf],
+  Qf_QW:['Qf',['Qc','W'],v=>v.Qc-v.W],
+  Qc_WQ:['Qc',['W','Qf'],v=>v.W+v.Qf],
+  eta_E:['eta',['Qc','W'],v=>v.W/v.Qc],
+  P_Wf:['P',['W','f'],v=>v.W*v.f],
+  f_PW:['f',['P','W'],v=>v.P/v.W]
+};
+const ORDER={
+  motor:['eta_T','Tf_eta','Tc_eta','W_Pf','W_eta','Qc_W','Qc_Qf','W_QQ','Qf_QW','Qc_WQ','eta_E','P_Wf','f_PW'],
+  frigo:['eta_T','Tf_eta','Tc_eta','W_Pf','W_cop','Qf_Wcop','W_QQ','Qc_WQ','Qf_QW','Qf_Qc','eta_E','P_Wf','f_PW'],
+  bomba:['eta_T','Tf_eta','Tc_eta','W_Pf','W_eta','Qc_W','W_QQ','Qf_QW','Qc_WQ','Qc_Qf','eta_E','P_Wf','f_PW']
+};
+const KEYS=['Tc','Tf','eta','Qc','W','Qf','f','P'];
+function solve(u,mode){
+  const v={}, src={}, trace=[];
+  for(const k of KEYS){ v[k]=u[k]; src[k]=u[k]!=null?'user':null; }
+  const invalid=[];
+  if(v.Tc!=null&&!(v.Tc>0)) invalid.push('Tc'); if(v.Tf!=null&&!(v.Tf>0)) invalid.push('Tf');
+  if(v.eta!=null&&!(v.eta>0&&v.eta<1)) invalid.push('eta');
+  for(const k of ['Qc','W','Qf','f','P']) if(v[k]!=null&&!(v[k]>0)) invalid.push(k);
+  if(invalid.length) return {v,src,trace,invalid,conflicts:[]};
+  let guard=0, again=true;
+  while(again&&guard++<40){ again=false;
+    for(const id of ORDER[mode]){ const [t,need,fn]=RULES[id];
+      if(v[t]==null && need.every(n=>v[n]!=null)){ const val=fn(v); if(isFinite(val)){ v[t]=val; src[t]='calc'; trace.push({id,t}); again=true; break; } } } }
+  // comprobación de coherencia
+  const conflicts=new Set();
+  for(const id of ORDER[mode]){ const [t,need,fn]=RULES[id]; if(v[t]!=null&&need.every(n=>v[n]!=null)){ const val=fn(v); if(Math.abs(val-v[t])>2e-3*Math.max(Math.abs(val),Math.abs(v[t]))){ [t,...need].forEach(k=>{ if(src[k]==='user') conflicts.add(k); }); } } }
+  // validez física de lo calculado
+  for(const k of KEYS) if(src[k]==='calc'&&!(v[k]>0)) invalid.push(k);
+  if(v.eta!=null&&src.eta==='calc'&&!(v.eta<1)) invalid.push('eta');
+  return {v,src,trace,invalid,conflicts:[...conflicts]};
+}
+
+/* ---------- casos ---------- */
+const S=(o)=>Object.assign({Tc:null,Tf:null,eta:null,Qc:null,W:null,Qf:null,f:null,P:null},o);
+const CASES=[
+  {id:'libro',t:'Ejemplo del libro',s:'600 K · η = 40 % · 600 J',set:{mode:'motor',tu:'K',eu:1,fu:1,pu:1000,u:S({Tc:600,eta:0.4,Qc:600,f:100})},
+   d:'Ejemplo resuelto del libro: un motor de Carnot absorbe 600 J por ciclo de un foco a 600 K con un rendimiento del 40 % y hace 100 ciclos por segundo. Se piden Q<sub>f</sub>, T<sub>f</sub> y la potencia. Solución del libro: T<sub>f</sub> = 360 K, Q<sub>f</sub> = 360 J, P = 24.000 W.'},
+  {id:'ej7',t:'Ejercicio 7',s:'280 K · 1.000 kJ/min · 40 kW',set:{mode:'motor',tu:'K',eu:1000,fu:60,pu:1000,u:S({Tf:280,Qf:1e6,f:1/60,P:40000})},
+   d:'Ejercicio 7 del libro: motor reversible entre un foco a T y otro a 280 K; cede 1.000 kJ/min al foco frío y da 40 kW. Se toma «1 ciclo = 1 minuto» para trabajar por ciclo. Solución del libro: T<sub>c</sub> = 952 K.'},
+  {id:'ej8',t:'Ejercicio 8',s:'510 °C / 170 °C · 7.000 kcal',set:{mode:'motor',tu:'C',eu:4184,fu:1,pu:1000,u:S({Tc:510+K0,Tf:170+K0,Qc:7000*4184})},
+   d:'Ejercicio 8 del libro: motor reversible entre 510 °C y 170 °C al que se aportan 7.000 kcal. Soluciones del libro: η = 0,43; W = 3.038 kcal; Q<sub>f</sub> = 3.962 kcal (el libro redondea η a 0,434 antes de multiplicar; con más decimales W = 3.039 kcal).'},
+  {id:'frigo',t:'Frigorífico doméstico',s:'−25 °C / 40 °C · 500 J',set:{mode:'frigo',tu:'C',eu:1,fu:1,pu:1,u:S({Tc:40+K0,Tf:-25+K0,Qf:500})},
+   d:'Frigorífico ideal que extrae 500 J por ciclo en el evaporador (≈ −25 °C) y los cede en el condensador trasero (≈ 40 °C). Temperaturas aproximadas del refrigerante, no del aire de la nevera.'},
+  {id:'bomba',t:'Bomba de calor',s:'Aerotermia · 7 °C / 35 °C',set:{mode:'bomba',tu:'C',eu:1,fu:1,pu:1,u:S({Tc:35+K0,Tf:7+K0,Qc:1000})},
+   d:'Bomba de calor aire‑agua en las condiciones de ensayo A7/W35 (aire exterior a 7 °C, agua de calefacción a 35 °C): entrega 1.000 J por ciclo a la casa.'}
+];
+const EXAMPLES=[
+  {id:'central',t:'Central térmica supercrítica',s:'600 °C / ≈ 30 °C',set:{mode:'motor',tu:'C',eu:1,fu:1,pu:1,u:S({Tc:600+K0,Tf:30+K0,Qc:1000})},
+   body:m=>`<p>Bloque 8 de la central de carbón RDK de Karlsruhe (Alemania), 912 MW: vapor vivo a 600 °C y 275 bar, recalentado a 620 °C. Rendimiento neto real: <b>47,5 %</b>.</p><p>Límite de Carnot entre 600 °C y un condensador a ≈ 30 °C (valor típico, aproximado): <b class="mono">${fmt(100*m.eta,1)} %</b>. La diferencia viene de que el calor no entra todo a la temperatura máxima, de las pérdidas de turbina y caldera y del consumo propio de la central.</p>`,
+   src:'<a href="https://power-technology.com/features/featurelean-and-clean-why-modern-coal-fired-power-plants-are-better-by-design-4892873">Power Technology</a> · <a href="https://www.igi-global.com/chapter/energy-conversion-using-the-supercritical-steam-cycle/180280">IGI Global</a>'},
+  {id:'bomba',t:'Bomba de calor aerotermia',s:'7 °C / 35 °C (A7/W35)',set:CASES[4].set,
+   body:m=>`<p>Bomba de calor aire‑agua Bosch Compress 5800i AW: <b>COP = 4,8</b> en ensayo A7/W35 (norma EN 14511).</p><p>COP de Carnot entre 7 °C y 35 °C: <b class="mono">${fmt(m.copB,1)}</b>. La real queda muy por debajo, en parte porque el refrigerante tiene que evaporarse por debajo de 7 °C y condensar por encima de 35 °C para que el calor fluya, y en parte por las pérdidas del compresor.</p>`,
+   src:'<a href="https://www.bosch-homecomfort.com/es/es/ocs/compress-5800i-aw-20928637-p/">Bosch Home Comfort, ficha técnica</a>'},
+  {id:'frigo',t:'Frigorífico doméstico',s:'−25 °C / 40 °C',set:CASES[3].set,
+   body:m=>`<p>El refrigerante se evapora a unos −20 °C a −30 °C dentro del congelador y condensa en el serpentín trasero, típicamente entre 25 °C y 45 °C. Con −25 °C y 40 °C (valores aproximados):</p><p>COP frigorífico de Carnot: <b class="mono">${fmt(m.copF,2)}</b>. Cuanto más caliente está la cocina, mayor es T<sub>c</sub> − T<sub>f</sub> y peor el COP: por eso no conviene poner el frigorífico junto al horno.</p>`,
+   src:'Temperaturas de evaporación y condensación: datos de servicio de fabricantes y rangos típicos de condensación (25–45 °C); valores orientativos.'}
+];
+
+/* ---------- estado ---------- */
+const st={mode:'motor',tu:'K',eu:1,fu:1,pu:1000,u:S({}),g:1.4,r:2.5,p1:1000,
+  s:0.3,gen:0,playing:false,started:false,last:0,speed:2.2,magnet:true,view:'schem',snapped:false,
+  caseId:'libro',exId:'central',sol:null,m:null,nominal:false,samples:[],lastPhase:-1};
+const EUN={1:'J',1000:'kJ',4184:'kcal'};
+const MODE_TXT={motor:'motor térmico',frigo:'máquina frigorífica',bomba:'bomba de calor'};
+
+/* ---------- campos de datos ---------- */
+const FIELDS=[
+  {k:'Tc',g:0,b:'T<sub>c</sub>',s:'Foco caliente'},
+  {k:'Tf',g:0,b:'T<sub>f</sub>',s:'Foco frío'},
+  {k:'eta',g:1},
+  {k:'Qc',g:2,b:'Q<sub>c</sub>',s:'Calor intercambiado con el foco caliente'},
+  {k:'W',g:2,b:'W',s:'Trabajo'},
+  {k:'Qf',g:2,b:'Q<sub>f</sub>',s:'Calor intercambiado con el foco frío'},
+  {k:'f',g:3,b:'f',s:'Ciclos por unidad de tiempo'},
+  {k:'P',g:3,b:'P',s:'Potencia'}
+];
+function effLabel(){ return st.mode==='motor'?{b:'η',s:'Rendimiento ideal',u:'%'}:st.mode==='frigo'?{b:'COP<sub>frig</sub>',s:'Eficiencia frigorífica',u:''}:{b:'COP<sub>bomba</sub>',s:'Eficiencia de la bomba',u:''}; }
+function toDisp(k,v){ if(v==null) return null;
+  if(k==='Tc'||k==='Tf') return st.tu==='K'?v:v-K0;
+  if(k==='eta') return st.mode==='motor'?100*v:st.mode==='frigo'?(1-v)/v:1/v;
+  if(k==='Qc'||k==='W'||k==='Qf') return v/st.eu;
+  if(k==='f') return v*st.fu; if(k==='P') return v/st.pu; return v; }
+function fromDisp(k,x){
+  if(k==='Tc'||k==='Tf') return st.tu==='K'?x:x+K0;
+  if(k==='eta') return st.mode==='motor'?x/100:st.mode==='frigo'?1/(1+x):1/x;
+  if(k==='Qc'||k==='W'||k==='Qf') return x*st.eu;
+  if(k==='f') return x/st.fu; if(k==='P') return x*st.pu; return x; }
+function dispStr(k,x){ if(x==null||!isFinite(x)) return '';
+  if(k==='Tc'||k==='Tf') return ftrim(x,2);
+  if(k==='eta') return st.mode==='motor'?ftrim(x,2):ftrim(x,3);
+  if(k==='f') return ftrim(x,4);
+  const a=Math.abs(x); return ftrim(x, a>=100?1:a>=1?3:5); }
+function unitOf(k){ if(k==='Tc'||k==='Tf') return st.tu==='K'?'K':'°C'; if(k==='eta') return effLabel().u; if(k==='Qc'||k==='W'||k==='Qf') return EUN[st.eu]; if(k==='f') return st.fu===1?'/s':'/min'; if(k==='P') return st.pu===1?'W':'kW'; return ''; }
+function buildFields(){
+  const groups=[
+    {t:'Focos',sel:`<select id="tUnit" aria-label="Unidad de temperatura"><option value="K">kelvin</option><option value="C">°C</option></select>`},
+    {t:'Eficiencia ideal',sel:''},
+    {t:'Energía por ciclo',sel:`<select id="eUnit" aria-label="Unidad de energía"><option value="1">J</option><option value="1000">kJ</option><option value="4184">kcal</option></select>`},
+    {t:'Ritmo y potencia',sel:`<select id="fUnit" aria-label="Unidad de frecuencia"><option value="1">ciclos/s</option><option value="60">ciclos/min</option></select><select id="pUnit" aria-label="Unidad de potencia"><option value="1">W</option><option value="1000">kW</option></select>`}
+  ];
+  $('#fgroups').innerHTML=groups.map((g,gi)=>`<div class="fgroup"><div class="fgh"><span class="h3">${g.t}</span><span style="display:flex;gap:4px">${g.sel}</span></div>${FIELDS.filter(f=>f.g===gi).map(f=>`<div class="field" id="fd-${f.k}"><div class="fl"><b id="fb-${f.k}">${f.b||''}</b><small id="fs-${f.k}">${f.s||''}</small></div><div class="fin"><button class="clr" data-k="${f.k}" aria-label="Borrar dato" title="Borrar este dato">×</button><input type="text" inputmode="decimal" autocomplete="off" id="in-${f.k}" data-k="${f.k}" placeholder="?"><span class="unit" id="un-${f.k}"></span></div></div>`).join('')}${gi===1?'<p class="small" id="effHint"></p>':''}</div>`).join('');
+  $$('#fgroups input').forEach(inp=>{
+    inp.addEventListener('input',()=>{ const k=inp.dataset.k, x=parseNum(inp.value); st.u[k]= x==null?null:(isNaN(x)?NaN:fromDisp(k,x)); st.caseId=null; renderCases(); recompute(); });
+    inp.addEventListener('blur',()=>renderFields());
+  });
+  $$('#fgroups .clr').forEach(b=>b.addEventListener('click',()=>{ st.u[b.dataset.k]=null; st.caseId=null; renderCases(); recompute(); }));
+  $('#tUnit').addEventListener('change',e=>{st.tu=e.target.value; recompute();});
+  $('#eUnit').addEventListener('change',e=>{st.eu=+e.target.value; recompute();});
+  $('#fUnit').addEventListener('change',e=>{st.fu=+e.target.value; recompute();});
+  $('#pUnit').addEventListener('change',e=>{st.pu=+e.target.value; recompute();});
+}
+function renderFields(){
+  const sol=st.sol, el=effLabel();
+  $('#fb-eta').innerHTML=el.b; $('#fs-eta').textContent=el.s;
+  $('#fs-Qc').textContent= st.mode==='motor'?'Calor absorbido del foco caliente':'Calor cedido al foco caliente';
+  $('#fs-Qf').textContent= st.mode==='motor'?'Calor cedido al foco frío':'Calor extraído del foco frío';
+  $('#fs-W').textContent= st.mode==='motor'?'Trabajo útil que da':'Trabajo que consume';
+  $('#fs-P').textContent= st.mode==='motor'?'Potencia útil':'Potencia consumida';
+  $('#effHint').innerHTML= st.mode==='motor'?'η = 1 − T<sub>f</sub>/T<sub>c</sub> = W/Q<sub>c</sub>':st.mode==='frigo'?'COP = T<sub>f</sub>/(T<sub>c</sub> − T<sub>f</sub>) = Q<sub>f</sub>/W':'COP = T<sub>c</sub>/(T<sub>c</sub> − T<sub>f</sub>) = Q<sub>c</sub>/W';
+  $('#tUnit').value=st.tu; $('#eUnit').value=String(st.eu); $('#fUnit').value=String(st.fu); $('#pUnit').value=String(st.pu);
+  for(const k of KEYS){
+    const fd=$('#fd-'+k), inp=$('#in-'+k), src=sol.src[k];
+    const bad=sol.conflicts.includes(k)||sol.invalid.includes(k)||(st.u[k]!=null&&isNaN(st.u[k]));
+    fd.className='field'+(bad?' bad':src==='user'?' user':src==='calc'?' calc':'');
+    $('#un-'+k).textContent=unitOf(k);
+    if(document.activeElement!==inp){
+      const val= src? toDisp(k,sol.v[k]) : null;
+      inp.value= (st.u[k]!=null&&isNaN(st.u[k]))? inp.value : dispStr(k,val);
+    }
+  }
+}
+
+/* ---------- MathML ---------- */
+const mi=s=>`<mi>${s}</mi>`, mo=s=>`<mo>${s}</mo>`, mn=s=>`<mn>${s}</mn>`, mt=s=>`<mtext>${s}</mtext>`;
+const sb=(b,s)=>`<msub><mi>${b}</mi><mi>${s}</mi></msub>`;
+const fr=(a,b)=>`<mfrac><mrow>${a}</mrow><mrow>${b}</mrow></mfrac>`;
+const pr=a=>`<mo>(</mo>${a}<mo>)</mo>`;
+const MB=(...x)=>`<div class="mbox"><math display="block"><mrow>${x.join('')}</mrow></math></div>`;
+const EQ=mo('='), MI=mo('−'), PL=mo('+'), DOT=mo('·');
+const Tc_=sb('T','c'), Tf_=sb('T','f'), Qc_=sb('Q','c'), Qf_=sb('Q','f'), W_=mi('W'), eta_=mi('η'), P_=mi('P'), f_=mi('f');
+const COPf_=`<msub><mi>COP</mi><mtext>frig</mtext></msub>`, COPb_=`<msub><mi>COP</mi><mtext>bomba</mtext></msub>`;
+const V_=i=>sb('V',String(i)), p_=i=>sb('p',String(i));
+const nK=v=>mn(ftrim(v,2))+mt(' K');
+let EU={f:1,n:'J'};
+const nE=(vJ,d)=>mn(fnum(vJ/EU.f, d==null?dE(vJ/EU.f):d))+mt(' '+EU.n);
+const fE=(vJ,d)=>fnum(vJ/EU.f, d==null?dE(vJ/EU.f):d)+' '+EU.n;
+function fPow(w){ const a=Math.abs(w); return a>=1e6?fnum(w/1e6,2)+' MW':a>=1e3?fnum(w/1e3,2)+' kW':fnum(w,1)+' W'; }
+const nPw=w=>{const s=fPow(w).split(' '); return mn(s[0])+mt(' '+s[1]);};
+const nF=f=> st.fu===60 ? fr(mn(ftrim(f*60,3)),mn('60'))+mt(' s⁻¹') : mn(ftrim(f,4))+mt(' s⁻¹');
+const nEta=e=>mn(fnum(e,4)), nCop=c=>mn(fnum(c,3));
+
+/* ---------- pasos de cálculo (según cómo se resolvió) ---------- */
+function stepFor(id,v,mode){
+  const cf=(1-v.eta)/v.eta, cb=1/v.eta, M=mode;
+  const COP_=M==='frigo'?COPf_:COPb_, cop=M==='frigo'?cf:cb;
+  switch(id){
+    case 'eta_T': return M==='motor'
+      ? ['Rendimiento ideal','En Carnot Q<sub>f</sub>/Q<sub>c</sub> = T<sub>f</sub>/T<sub>c</sub>, así que el rendimiento solo depende de los focos.',MB(eta_,EQ,mn('1'),MI,fr(Tf_,Tc_),EQ,mn('1'),MI,fr(nK(v.Tf),nK(v.Tc)),EQ,nEta(v.eta),mo('→'),mn(fmt(100*v.eta,1)),mt(' %'))]
+      : M==='frigo' ? ['Eficiencia ideal (COP)','Calor extraído del foco frío por cada julio de trabajo.',MB(COPf_,EQ,fr(Tf_,Tc_+MI+Tf_),EQ,fr(nK(v.Tf),nK(v.Tc)+MI+nK(v.Tf)),EQ,nCop(cf))]
+      : ['Eficiencia ideal (COP)','Calor entregado al foco caliente por cada julio de trabajo.',MB(COPb_,EQ,fr(Tc_,Tc_+MI+Tf_),EQ,fr(nK(v.Tc),nK(v.Tc)+MI+nK(v.Tf)),EQ,nCop(cb))];
+    case 'Tf_eta': return M==='motor'
+      ? ['Temperatura del foco frío','Despejando de η = 1 − T<sub>f</sub>/T<sub>c</sub>.',MB(Tf_,EQ,Tc_,DOT,pr(mn('1')+MI+eta_),EQ,nK(v.Tc),DOT,pr(mn('1')+MI+nEta(v.eta)),EQ,nK(v.Tf))]
+      : M==='frigo' ? ['Temperatura del foco frío','Despejando de COP = T<sub>f</sub>/(T<sub>c</sub> − T<sub>f</sub>).',MB(Tf_,EQ,fr(Tc_+DOT+COPf_,mn('1')+PL+COPf_),EQ,fr(nK(v.Tc)+DOT+nCop(cf),mn('1')+PL+nCop(cf)),EQ,nK(v.Tf))]
+      : ['Temperatura del foco frío','Despejando de COP = T<sub>c</sub>/(T<sub>c</sub> − T<sub>f</sub>).',MB(Tf_,EQ,Tc_,pr(mn('1')+MI+fr(mn('1'),COPb_)),EQ,nK(v.Tc),pr(mn('1')+MI+fr(mn('1'),nCop(cb))),EQ,nK(v.Tf))];
+    case 'Tc_eta': return M==='motor'
+      ? ['Temperatura del foco caliente','Despejando de η = 1 − T<sub>f</sub>/T<sub>c</sub>.',MB(Tc_,EQ,fr(Tf_,mn('1')+MI+eta_),EQ,fr(nK(v.Tf),mn('1')+MI+nEta(v.eta)),EQ,nK(v.Tc))]
+      : M==='frigo' ? ['Temperatura del foco caliente','Despejando de COP = T<sub>f</sub>/(T<sub>c</sub> − T<sub>f</sub>).',MB(Tc_,EQ,Tf_,fr(mn('1')+PL+COPf_,COPf_),EQ,nK(v.Tf),DOT,fr(mn('1')+PL+nCop(cf),nCop(cf)),EQ,nK(v.Tc))]
+      : ['Temperatura del foco caliente','Despejando de COP = T<sub>c</sub>/(T<sub>c</sub> − T<sub>f</sub>).',MB(Tc_,EQ,Tf_,fr(COPb_,COPb_+MI+mn('1')),EQ,nK(v.Tf),DOT,fr(nCop(cb),nCop(cb)+MI+mn('1')),EQ,nK(v.Tc))];
+    case 'W_Pf': return ['Trabajo por ciclo a partir de la potencia','La potencia es el trabajo de cada ciclo por los ciclos que hace cada segundo.',MB(W_,EQ,fr(P_,f_),EQ,fr(nPw(v.P),nF(v.f)),EQ,nE(v.W))];
+    case 'W_eta': return M==='motor'
+      ? ['Trabajo útil','Del rendimiento η = W/Q<sub>c</sub>.',MB(W_,EQ,eta_,DOT,Qc_,EQ,nEta(v.eta),DOT,nE(v.Qc),EQ,nE(v.W))]
+      : ['Trabajo consumido','Del COP de la bomba = Q<sub>c</sub>/W.',MB(W_,EQ,fr(Qc_,COPb_),EQ,fr(nE(v.Qc),nCop(cb)),EQ,nE(v.W))];
+    case 'Qc_W': return M==='motor'
+      ? ['Calor del foco caliente','Del rendimiento η = W/Q<sub>c</sub>.',MB(Qc_,EQ,fr(W_,eta_),EQ,fr(nE(v.W),nEta(v.eta)),EQ,nE(v.Qc))]
+      : ['Calor entregado al foco caliente','Del COP de la bomba = Q<sub>c</sub>/W.',MB(Qc_,EQ,COPb_,DOT,W_,EQ,nCop(cb),DOT,nE(v.W),EQ,nE(v.Qc))];
+    case 'W_cop': return ['Trabajo consumido','Del COP frigorífico = Q<sub>f</sub>/W.',MB(W_,EQ,fr(Qf_,COPf_),EQ,fr(nE(v.Qf),nCop(cf)),EQ,nE(v.W))];
+    case 'Qf_Wcop': return ['Calor extraído del foco frío','Del COP frigorífico = Q<sub>f</sub>/W.',MB(Qf_,EQ,COPf_,DOT,W_,EQ,nCop(cf),DOT,nE(v.W),EQ,nE(v.Qf))];
+    case 'Qc_Qf': return M==='bomba'
+      ? ['Calor entregado al foco caliente','En una máquina reversible Q<sub>f</sub>/Q<sub>c</sub> = T<sub>f</sub>/T<sub>c</sub>.',MB(Qc_,EQ,Qf_,DOT,fr(COPb_,COPb_+MI+mn('1')),EQ,nE(v.Qf),DOT,fr(nCop(cb),nCop(cb)+MI+mn('1')),EQ,nE(v.Qc))]
+      : ['Calor del foco caliente','En una máquina reversible Q<sub>f</sub>/Q<sub>c</sub> = T<sub>f</sub>/T<sub>c</sub> = 1 − η.',MB(Qc_,EQ,fr(Qf_,mn('1')+MI+eta_),EQ,fr(nE(v.Qf),mn('1')+MI+nEta(v.eta)),EQ,nE(v.Qc))];
+    case 'Qf_Qc': return ['Calor extraído del foco frío','En una máquina reversible Q<sub>f</sub>/Q<sub>c</sub> = T<sub>f</sub>/T<sub>c</sub>.',MB(Qf_,EQ,Qc_,DOT,fr(COPf_,mn('1')+PL+COPf_),EQ,nE(v.Qc),DOT,fr(nCop(cf),mn('1')+PL+nCop(cf)),EQ,nE(v.Qf))];
+    case 'W_QQ': return ['Trabajo (balance de energía)', M==='motor'?'Lo que entra del foco caliente sale como trabajo o como calor al foco frío.':'El calor cedido al foco caliente es el extraído del frío más el trabajo.',MB(W_,EQ,Qc_,MI,Qf_,EQ,nE(v.Qc),MI,nE(v.Qf),EQ,nE(v.W))];
+    case 'Qf_QW': return ['Calor del foco frío (balance de energía)', M==='motor'?'El calor que no se convierte en trabajo se cede al foco frío.':'Del balance Q<sub>c</sub> = Q<sub>f</sub> + W.',MB(Qf_,EQ,Qc_,MI,W_,EQ,nE(v.Qc),MI,nE(v.W),EQ,nE(v.Qf))];
+    case 'Qc_WQ': return ['Calor del foco caliente (balance de energía)', M==='motor'?'Del balance Q<sub>c</sub> = W + Q<sub>f</sub>.':'Al foco caliente va el calor extraído del frío más el trabajo del compresor.',MB(Qc_,EQ,W_,PL,Qf_,EQ,nE(v.W),PL,nE(v.Qf),EQ,nE(v.Qc))];
+    case 'eta_E': return M==='motor'
+      ? ['Rendimiento','Trabajo útil entre calor absorbido.',MB(eta_,EQ,fr(W_,Qc_),EQ,fr(nE(v.W),nE(v.Qc)),EQ,nEta(v.eta),mo('→'),mn(fmt(100*v.eta,1)),mt(' %'))]
+      : M==='frigo' ? ['Eficiencia (COP)','Calor extraído entre trabajo consumido.',MB(COPf_,EQ,fr(Qf_,W_),EQ,fr(nE(v.Qf),nE(v.W)),EQ,nCop(cf))]
+      : ['Eficiencia (COP)','Calor entregado entre trabajo consumido.',MB(COPb_,EQ,fr(Qc_,W_),EQ,fr(nE(v.Qc),nE(v.W)),EQ,nCop(cb))];
+    case 'P_Wf': return [M==='motor'?'Potencia útil':'Potencia consumida','Trabajo de cada ciclo por los ciclos que hace por segundo.'+(st.eu===4184?' (1 kcal = 4.184 J)':''),MB(P_,EQ,W_,DOT,f_,EQ,nE(v.W),DOT,nF(v.f),EQ,nPw(v.P))];
+    case 'f_PW': return ['Ciclos por segundo','Despejando de P = W·f.',MB(f_,EQ,fr(P_,W_),EQ,fr(nPw(v.P),nE(v.W)),EQ,mn(ftrim(v.f,4)),mt(' s⁻¹'))];
+  }
+}
+const NAMES={Tc:'T<sub>c</sub>',Tf:'T<sub>f</sub>',eta:'η',Qc:'Q<sub>c</sub>',W:'W',Qf:'Q<sub>f</sub>',f:'f',P:'P'};
+function effName(){ return st.mode==='motor'?'η':st.mode==='frigo'?'COP<sub>frig</sub>':'COP<sub>bomba</sub>'; }
+const nameOf=k=>k==='eta'?effName():NAMES[k];
+
+/* ---------- textos de fases ---------- */
+function phaseText(m,i){
+  const ph=m.phases[i], a=ph.a+1, b=ph.b+1, isHot=ph.kind==='hot', TN=isHot?Tc_:Tf_;
+  const short= ph.type==='iso'?'isoterma':'adiabática';
+  const name= ph.type==='iso' ? (ph.exp?'Expansión isotérmica':'Compresión isotérmica') : (ph.exp?'Expansión adiabática':'Compresión adiabática');
+  let what,real,eq,chip;
+  const Qs=sb('Q',a+''+b), Ws=sb('W',a+''+b), Us=mi('Δ')+sb('U',a+''+b);
+  if(ph.type==='iso'){
+    chip=`T = ${isHot?'T<sub>c</sub>':'T<sub>f</sub>'} = ${fT(ph.Ta)} constante`;
+    eq=MB(Qs,EQ,Ws,EQ,mi('n'),mi('R'),TN,mi('ln'),fr(V_(b),V_(a)))+MB(EQ,mn(fnum(m.n,4)),DOT,mn('8,314'),DOT,nK(ph.Ta),DOT,mi('ln'),pr(mn(fnum(m.V[ph.b]/m.V[ph.a],3))),EQ,nE(ph.Q))+MB(Us,EQ,mn('0'));
+    if(ph.exp){
+      what=`<p>El cilindro está en contacto con el <b>${isHot?'foco caliente':'foco frío'}</b>. El gas absorbe el calor ${isHot?'Q<sub>c</sub>':'Q<sub>f</sub>'} y se expande empujando el pistón.</p><p>Como la temperatura no cambia, la energía interna tampoco (ΔU = 0): <b>todo el calor que entra sale como trabajo</b>. La presión baja porque el volumen aumenta (p·V = cte).</p>`;
+      real= isHot? 'En una máquina real: el vapor recibiendo calor en la caldera.' : (m.mode==='frigo'?'En un frigorífico real es el <b>evaporador</b>: el refrigerante hierve a baja temperatura y roba calor del interior.':'En una bomba de calor real es el <b>evaporador</b> de la unidad exterior: el refrigerante, más frío que el aire de la calle, le quita calor.');
+    } else {
+      what=`<p>El cilindro está en contacto con el <b>${isHot?'foco caliente':'foco frío'}</b> y el exterior empuja el pistón: el gas se comprime.</p><p>El trabajo recibido no puede quedarse como energía interna porque T no cambia, así que <b>sale como calor ${isHot?'Q<sub>c</sub>':'Q<sub>f</sub>'} hacia el foco</b>. Por eso Q y W son negativos.</p>`;
+      real= isHot? (m.mode==='bomba'?'En una bomba de calor real es el <b>condensador</b>: el refrigerante caliente cede su calor al agua de la calefacción (efecto útil).':'En un frigorífico real es el <b>condensador</b> (la rejilla trasera): cede a la cocina el calor sacado del interior más el trabajo del compresor.') : 'En una máquina real: el condensador de una central o los gases de escape de un motor.';
+    }
+  } else {
+    chip='Q = 0 · cilindro aislado';
+    eq=MB(Qs,EQ,mn('0'),mo('\u2003⇒\u2003'),Ws,EQ,MI,Us)+MB(Ws,EQ,fr(mi('n')+mi('R'),mi('γ')+MI+mn('1')),pr(sb('T',a+'')+MI+sb('T',b+'')))+MB(EQ,fr(mn(fnum(m.nR,4)),mn(fnum(m.g-1,3))),DOT,pr(mn(ftrim(ph.Ta,2))+MI+mn(ftrim(ph.Tb,2))),EQ,nE(ph.W));
+    if(ph.exp){
+      what=`<p>El cilindro se aísla: <b>no entra ni sale calor</b>. El gas sigue expandiéndose y el trabajo que hace sale de su propia energía interna.</p><p>Por eso <b>se enfría de ${fT(ph.Ta)} a ${fT(ph.Tb)}</b>. La curva es más inclinada que la isoterma (p·V<sup>γ</sup> = cte).</p>`;
+      real= m.rev? 'En la máquina frigorífica real esta fase la hace la <b>válvula de expansión</b>: el refrigerante pierde presión y temperatura de golpe.' : 'En un motor real: la expansión de los gases en la turbina o en el cilindro tras la combustión.';
+    } else {
+      what=`<p>El cilindro sigue aislado y <b>el exterior comprime el gas</b> sin intercambio de calor.</p><p>Todo el trabajo recibido aumenta la energía interna, así que <b>se calienta de ${fT(ph.Ta)} a ${fT(ph.Tb)}</b> y el ciclo ${m.rev?'llega a la temperatura del foco caliente':'vuelve al punto 1'}.</p>`;
+      real= m.rev? 'En la máquina real es el <b>compresor</b>, el único elemento que consume energía eléctrica: es el W que pagas.' : 'En un motor real: la compresión de la mezcla o del agua de alimentación antes de recibir calor.';
+    }
+  }
+  return {name,short,what,real,eq,chip,a,b};
+}
+
+/* ---------- recalcular ---------- */
+function recompute(){
+  const sol=solve(st.u,st.mode); st.sol=sol; const v=sol.v;
+  EU={f:st.eu,n:EUN[st.eu]};
+  const hasT=v.Tc!=null&&v.Tf!=null&&!sol.invalid.includes('Tc')&&!sol.invalid.includes('Tf');
+  st.nominal= hasT && v.Qc==null;
+  st.m= hasT ? model({mode:st.mode,Tc:v.Tc,Tf:v.Tf,E:v.Qc!=null?v.Qc:1000,g:st.g,r:st.r,p1:st.p1*1e3,f:v.f||0}) : {ok:false,err:'Faltan las temperaturas de los focos.'};
+  if(st.m.ok && st.nominal){ st.m.Pw=0; }
+  // estado
+  const stt=$('#status'); let cls='ok', txt='';
+  const badU=KEYS.filter(k=>st.u[k]!=null&&isNaN(st.u[k]));
+  if(badU.length){ cls='bad'; txt=`No entiendo el número de ${badU.map(nameOf).join(', ')}. Usa coma o punto decimal.`; }
+  else if(sol.invalid.length){ cls='bad'; txt=`Valores imposibles en ${sol.invalid.map(nameOf).join(', ')}: ${sol.invalid.some(k=>k==='Tc'||k==='Tf')?'las temperaturas deben ser mayores que 0 K y T<sub>c</sub> > T<sub>f</sub>; ':''}${sol.invalid.includes('eta')?(st.mode==='motor'?'η tiene que estar entre 0 % y 100 %; ':'el COP tiene que ser positivo'+(st.mode==='bomba'?' y mayor que 1':'')+'; '):''}las energías, f y P deben ser positivas.`; }
+  else if(sol.conflicts.length){ cls='bad'; txt=`Datos incompatibles entre sí: ${sol.conflicts.map(nameOf).join(', ')}. Sobran datos o alguno está mal; borra uno (×) y el simulador lo calculará.`; }
+  else if(st.m.ok && v.Tc<=v.Tf){ cls='bad'; txt=st.m.err; }
+  else if(!hasT){ cls='miss'; txt='Faltan datos: con '+[v.Tc==null?'T<sub>c</sub>':'',v.Tf==null?'T<sub>f</sub>':''].filter(Boolean).join(' o ')+' desconocida hacen falta dos de estas tres: T<sub>c</sub>, T<sub>f</sub> y '+effName()+' (o dos energías para obtener '+effName()+').'; }
+  else if(!st.m.ok){ cls='bad'; txt=st.m.err; }
+  else if(st.nominal){ cls='miss'; txt='Focos y eficiencia resueltos. Falta un dato de energía (Q<sub>c</sub>, W o Q<sub>f</sub>) para calcular las energías: el ciclo se dibuja con Q<sub>c</sub> = 1.000 J de ejemplo.'; }
+  else { const nU=KEYS.filter(k=>sol.src[k]==='user').length, nC=KEYS.filter(k=>sol.src[k]==='calc').length; txt=`Datos completos: ${nU} datos tuyos y ${nC} calculados.${v.f==null?' Añade f o P si quieres la potencia.':''}`; }
+  stt.className='status '+cls; stt.innerHTML=txt;
+  if(!st.m.ok&&st.playing) stopAnim();
+  st.lastPhase=-1; renderAll(); updBtn();
+}
+function loadSet(set){ stopAnim(); st.mode=set.mode; st.tu=set.tu; st.eu=set.eu; st.fu=set.fu; st.pu=set.pu; st.u={...set.u}; st.s=0.3; st.started=false; updBtn(); syncMode(); recompute(); }
+function syncMode(){ $$('#modeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===st.mode)); }
+
+$$('#modeSeg button').forEach(b=>b.addEventListener('click',()=>{ st.mode=b.dataset.mode; st.caseId=null; renderCases(); syncMode(); recompute(); }));
+$('#clearBtn').addEventListener('click',()=>{ stopAnim(); st.u=S({}); st.caseId=null; renderCases(); recompute(); $('#in-Tc').focus(); });
+$('#gas').addEventListener('change',e=>{st.g=+e.target.value; recompute();});
+$('#rR').addEventListener('input',e=>{st.r=+e.target.value; recompute();});
+$('#pR').addEventListener('input',e=>{st.p1=+e.target.value; recompute();});
+$('#magnetIn').addEventListener('change',e=>st.magnet=e.target.checked);
+$('#viewSel').addEventListener('change',e=>{st.view=e.target.value; drawPlot(); drawNote();});
+$('#speed').addEventListener('change',e=>st.speed=+e.target.value);
+
+/* ---------- animación ---------- */
+function updBtn(){ const b=$('#playBtn'), ok=!!(st.m&&st.m.ok); b.disabled=!ok; b.title=ok?'Barra espaciadora: animar / pausar':'Completa los datos para poder animar el ciclo';
+  b.textContent= !ok?'Animar ciclo':st.playing?'Pausa':(st.started?'Continuar':'Animar ciclo'); $('#resetBtn').disabled=!ok; }
+function togglePlay(){ if(st.playing) stopAnim(); else runLoop(); }
+function stopAnim(){ st.gen++; st.playing=false; updBtn(); }
+function runLoop(){ if(!st.m||!st.m.ok){ updBtn(); return; } const g=++st.gen; st.playing=true; st.started=true; st.last=performance.now(); updBtn(); requestAnimationFrame(t=>tick(t,g)); }
+function tick(now,g){
+  if(g!==st.gen||!st.playing) return;
+  requestAnimationFrame(t=>tick(t,g));            // se programa antes de dibujar: un error en un fotograma no mata el bucle
+  if(!st.m||!st.m.ok){ stopAnim(); return; }
+  const dt=Math.min(0.1,Math.max(0,(now-st.last)/1000)); st.last=now; st.s=(st.s+dt/st.speed)%4; st.snapped=false;
+  try{ renderPoint(); }catch(err){ console.error('Error al dibujar el fotograma:',err); }
+}
+$('#playBtn').addEventListener('click',togglePlay);
+$('#resetBtn').addEventListener('click',()=>{ stopAnim(); st.s=0; st.snapped=true; st.started=false; updBtn(); renderPoint(); });
+// Barra espaciadora: un único manejador (fase de captura). Funciona tenga el foco donde lo tenga, salvo al escribir en una casilla o en un desplegable.
+function spaceIsOurs(e){ if(e.code!=='Space'||e.ctrlKey||e.metaKey||e.altKey) return false; const t=e.target; if(!t||!t.tagName) return true; const tag=t.tagName; return !(tag==='INPUT'||tag==='SELECT'||tag==='TEXTAREA'||t.isContentEditable||tag==='SUMMARY'); }
+document.addEventListener('keydown',e=>{ if(!spaceIsOurs(e)) return; e.preventDefault(); e.stopPropagation(); if(e.repeat) return; togglePlay(); },true);
+document.addEventListener('keyup',e=>{ if(spaceIsOurs(e)) e.preventDefault(); },true);   // evita que el botón con foco se active al soltar la tecla
+
+/* ---------- diagrama p-V ---------- */
+function niceStep(span,n){ const raw=span/n, p=10**Math.floor(Math.log10(raw)), q=raw/p; return (q<1.5?1:q<3?2:q<7?5:10)*p; }
+function linTicks(a,b,n){ const s_=niceStep(b-a,n), out=[]; for(let v=Math.ceil(a/s_)*s_; v<=b+1e-9*s_; v+=s_) out.push(+v.toPrecision(12)); return {v:out,step:s_}; }
+function logTicks(a,b){ let out=[]; for(let k=Math.floor(Math.log10(a)); k<=Math.ceil(Math.log10(b)); k++) for(const mu of [1,2,5]){const v=mu*10**k; if(v>=a&&v<=b) out.push(v);}
+  if(out.length<4){out=[]; for(let k=Math.floor(Math.log10(a)); k<=Math.ceil(Math.log10(b)); k++) for(let mu=1;mu<10;mu++){const v=mu*10**k; if(v>=a&&v<=b) out.push(v);} }
+  return out; }
+const tickLab=(v,step)=>{ const d=step?Math.max(0,-Math.floor(Math.log10(step)+1e-9)):(v<1?Math.max(0,-Math.floor(Math.log10(v)+1e-9)):0); return fnum(v,d); };
+let PX=null;
+/* Vista ajustada (como el libro): plantilla de paralelogramo curvo como el diagrama del libro, cuyas medidas salen de tus datos:
+   - lado isotérmico (1→2 y 4→3): crece con ln(V2/V1);
+   - lado adiabático (2→3 y 1→4): crece con ln(Tc/Tf) → con focos muy distintos el ciclo es más alto; con focos parecidos, más bajo.
+   Escala fija para todos los casos (así se aprecia la diferencia). No está a escala real: los valores numéricos son los del modelo. */
+function sat(x,c){ return 1-Math.exp(-x/c); }
+function dispGeom(m){
+  const Lu=0.6+0.6*sat(Math.log(m.r),0.9), La=0.25+0.75*sat(Math.log(m.Tc/m.Tf),0.5);
+  const un=Math.hypot(1,0.45), an=Math.hypot(0.3,1), u=[1/un*Lu,0.45/un*Lu], a=[0.3/an*La,1/an*La];
+  const P1=[0,0], P2=u, P4=a, P3=[u[0]+a[0],u[1]+a[1]];
+  const XM=1.2/un+0.3/an, YM=1.2*0.45/un+1/an;         // tamaño máximo posible (Lu = 1,2; La = 1)
+  return {V:[P1,P2,P3,P4], XM, YM};
+}
+function bez(A,B,kappa,u){ const K=[A[0],B[1]], Mx=(A[0]+B[0])/2, My=(A[1]+B[1])/2, C=[Mx+kappa*(K[0]-Mx), My+kappa*(K[1]-My)];
+  const w=1-u; return [w*w*A[0]+2*w*u*C[0]+u*u*B[0], w*w*A[1]+2*w*u*C[1]+u*u*B[1]]; }
+function geomPt(G,ph,t){ let A=G.V[ph.a], B=G.V[ph.b], u=t; if(A[0]>B[0]){ [A,B]=[B,A]; u=1-t; } return bez(A,B, ph.type==='iso'?0.42:0.3, u); }
+function drawPlot(){
+  const s=$('#dg'), W=s.clientWidth, H=s.clientHeight; if(!W) return;
+  s.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  const m=st.m;
+  if(!m||!m.ok){ s.innerHTML=`<text class="placeholder" x="${W/2}" y="${H/2}" text-anchor="middle">Introduce T<tspan baseline-shift="sub" font-size="9">c</tspan> y T<tspan baseline-shift="sub" font-size="9">f</tspan> (o lo necesario para calcularlas)</text>`; st.samples=[]; PX=null; return; }
+  const schem=st.view==='schem', narrow=W<520, M={l:narrow?58:66,r:narrow?14:24,t:14,b:60};
+  if(schem){ M.l=narrow?28:34; }
+  let iw=W-M.l-M.r; const ih=H-M.t-M.b;
+  const maxR=narrow?1.2:(schem?1.35:1.5); if(iw>maxR*ih){ const extra=iw-maxR*ih; iw=maxR*ih; M.l+=extra/2; }
+  let g='', pos, vpos, guides='';
+  if(schem){
+    // caja del ciclo dentro del área (deja sitio a la derecha para las etiquetas de los focos, como el libro)
+    const bx=M.l+0.1*iw, bw=(narrow?0.62:0.66)*iw, by=M.t+0.06*ih, bh=0.86*ih;
+    const G=dispGeom(m), sc=Math.min(bw/G.XM, bh/G.YM), ox=bx+(bw-G.XM*sc)/2*0.4, oy=by;
+    const S=([x,y])=>({x:ox+x*sc, y:oy+y*sc});
+    pos=sv=>{ const i=Math.min(3,Math.floor(sv)), t=sv-i; return S(geomPt(G,m.phases[i],t)); };
+    vpos=i=>S(G.V[i]);
+    // ejes con flecha, sin números
+    g+=`<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#465361"/></marker></defs>`;
+    g+=`<line class="axis" x1="${M.l}" y1="${M.t+ih}" x2="${M.l+iw}" y2="${M.t+ih}" marker-end="url(#ah)"/><line class="axis" x1="${M.l}" y1="${M.t+ih}" x2="${M.l}" y2="${M.t}" marker-end="url(#ah)"/>`;
+    g+=`<text class="axt" x="${M.l+iw}" y="${M.t+ih+18}" text-anchor="end" font-style="italic">V</text><text class="axt" x="${M.l-12}" y="${M.t+10}" text-anchor="end" font-style="italic">p</text>`;
+    // prolongaciones discontinuas de las isotermas hacia la izquierda (como en el libro)
+    m.phases.forEach(ph=>{ if(ph.type!=='iso') return; let A=G.V[ph.a], B=G.V[ph.b]; if(A[0]>B[0]) [A,B]=[B,A]; let d=''; for(let j=0;j<=20;j++){const p=S(bez(A,B,0.42,-0.28+0.28*j/20)); d+=(j?'L':'M')+p.x.toFixed(1)+' '+p.y.toFixed(1);} guides+=`<path class="isog ${ph.kind}" d="${d}"/>`; });
+  } else {
+    const Vmax=Math.max(...m.V), Vmin=Math.min(...m.V), pmax=Math.max(...m.P), pmin=Math.min(...m.P);
+    const Vu=Vmax<1?{f:1e3,n:'L'}:{f:1,n:'m³'}, pu=pmax<1e6?{f:1e-3,n:'kPa'}:{f:1e-6,n:'MPa'};
+    let X,Y,xT,yT,xs,ys,Vlo,Vhi,phi,plo;
+    if(st.view==='log'){
+      Vlo=Vmin/1.3; Vhi=Vmax*1.3; plo=pmin/1.3; phi=pmax*1.3;
+      X=v=>M.l+(Math.log(v/Vlo))/Math.log(Vhi/Vlo)*iw; Y=p=>M.t+ih-(Math.log(p/plo))/Math.log(phi/plo)*ih;
+      xT=logTicks(Vlo*Vu.f,Vhi*Vu.f); yT=logTicks(plo*pu.f,phi*pu.f); xs=ys=null;
+    } else {
+      if(st.view==='origin'){ Vlo=0; Vhi=Vmax*1.1; plo=0; phi=pmax*1.12; }
+      else { const dv=Vmax-Vmin, dp=pmax-pmin; Vlo=Math.max(0,Vmin-0.13*dv); Vhi=Vmax+0.13*dv; plo=Math.max(0,pmin-0.13*dp); phi=pmax+0.13*dp; }
+      X=v=>M.l+(v-Vlo)/(Vhi-Vlo)*iw; Y=p=>M.t+ih-(p-plo)/(phi-plo)*ih;
+      const a=linTicks(Vlo*Vu.f,Vhi*Vu.f,narrow?4:6), b=linTicks(plo*pu.f,phi*pu.f,narrow?5:6); xT=a.v; xs=a.step; yT=b.v; ys=b.step;
+    }
+    for(const v of xT){const x=X(v/Vu.f); g+=`<line class="grid" x1="${x}" x2="${x}" y1="${M.t}" y2="${M.t+ih}"/><text class="tick" x="${x}" y="${M.t+ih+14}" text-anchor="middle">${tickLab(v,xs)}</text>`;}
+    for(const v of yT){const y=Y(v/pu.f); g+=`<line class="grid" x1="${M.l}" x2="${M.l+iw}" y1="${y}" y2="${y}"/><text class="tick" x="${M.l-6}" y="${y+3.5}" text-anchor="end">${tickLab(v,ys)}</text>`;}
+    g+=`<line class="axis" x1="${M.l}" x2="${M.l+iw}" y1="${M.t+ih}" y2="${M.t+ih}"/><line class="axis" x1="${M.l}" x2="${M.l}" y1="${M.t}" y2="${M.t+ih}"/>`;
+    g+=`<text class="axt" x="${M.l+iw}" y="${H-4}" text-anchor="end">V (${Vu.n})</text><text class="axt" x="${M.l-(narrow?40:48)}" y="${M.t+ih/2}" transform="rotate(-90 ${M.l-(narrow?40:48)} ${M.t+ih/2})" text-anchor="middle">p (${pu.n})</text>`;
+    pos=sv=>{ const Sx=stateAt(m,sv); return {x:X(Sx.V), y:Y(Sx.p)}; };
+    vpos=i=>({x:X(m.V[i]), y:Y(m.P[i])});
+    for(const [T,cls] of [[m.Tc,'hot'],[m.Tf,'cold']]){
+      const a=Math.max(Vlo>0?Vlo:1e-12, m.nR*T/phi), b=Vhi; let d='';
+      for(let j=0;j<=80;j++){const v=a*(b/a)**(j/80); d+=(j?'L':'M')+X(v).toFixed(1)+' '+Y(m.nR*T/v).toFixed(1);}
+      guides+=`<path class="isog ${cls}" d="${d}"/>`;
+    }
+  }
+  const clip=`<clipPath id="pc"><rect x="${M.l}" y="${M.t}" width="${iw}" height="${ih}"/></clipPath>`;
+  // caídas a V1..V4 y etiquetas
+  let drops='';
+  for(let i=0;i<4;i++){ const p=vpos(i); drops+=`<line class="drop" x1="${p.x}" x2="${p.x}" y1="${p.y}" y2="${M.t+ih}"/>`; }
+  const vx=[0,1,2,3].map(i=>({i,x:vpos(i).x})).sort((a,b)=>a.x-b.x); let lastX=-1e9;
+  for(const o of vx){ const x=Math.max(o.x,lastX+22); lastX=x; g+=`<text class="vtick" x="${x}" y="${M.t+ih+(schem?18:32)}" text-anchor="middle">V<tspan baseline-shift="sub" font-size="9">${o.i+1}</tspan></text>`; }
+  // ciclo
+  const samples=[]; let area='', segs='', arrows='';
+  const cur=stateAt(m,st.s).i;
+  m.phases.forEach((ph,i)=>{
+    let d='';
+    for(let j=0;j<=80;j++){const ss=i+(j===80?0.999999:j/80), p=pos(ss); samples.push({x:p.x,y:p.y,s:ss}); d+=(j?'L':'M')+p.x.toFixed(1)+' '+p.y.toFixed(1); area+=(area?'L':'M')+p.x.toFixed(1)+' '+p.y.toFixed(1);}
+    segs+=`<path class="ln ${ph.kind}${i===cur?' on':''}" d="${d}"/>`;
+    const A=pos(i+0.47),B=pos(i+0.53); const L=Math.hypot(B.x-A.x,B.y-A.y)||1, ux=(B.x-A.x)/L, uy=(B.y-A.y)/L, cx=(A.x+B.x)/2, cy=(A.y+B.y)/2, sz=7;
+    arrows+=`<path class="arr ${ph.kind}" d="M${cx+ux*sz} ${cy+uy*sz} L${cx-ux*sz-uy*sz*0.75} ${cy-uy*sz+ux*sz*0.75} L${cx-ux*sz+uy*sz*0.75} ${cy-uy*sz-ux*sz*0.75}Z"/>`;
+  });
+  st.samples=samples;
+  let A2=0,Cx=0,Cy=0; for(let k=0;k<samples.length;k++){const p1=samples[k],p2=samples[(k+1)%samples.length],c=p1.x*p2.y-p2.x*p1.y; A2+=c; Cx+=(p1.x+p2.x)*c; Cy+=(p1.y+p2.y)*c;} Cx/=3*A2; Cy/=3*A2;
+  const pxA=Math.abs(A2)/2; let per=0; for(let k=1;k<samples.length;k++) per+=Math.hypot(samples[k].x-samples[k-1].x,samples[k].y-samples[k-1].y);
+  const thick=2*pxA/(per||1);
+  // etiquetas de calor y de los focos
+  let labs='';
+  m.phases.forEach((ph,i)=>{ if(ph.type!=='iso') return; const hot=ph.kind==='hot', sub=hot?'c':'f';
+    const place=(t,off)=>{ const p=pos(i+t), A=pos(i+t-0.05), B=pos(i+t+0.05); const tx=B.x-A.x, ty=B.y-A.y, tl=Math.hypot(tx,ty)||1; let nx=-ty/tl, ny=tx/tl; if(hot? nx<0 : nx>0){nx=-nx;ny=-ny;} return {x:p.x+nx*off, y:p.y+ny*off+(ny>0?10:0), a:nx>=0?'start':'end'}; };
+    const q=place(0.5,14), verb=ph.Q>0?'entra':'sale';
+    labs+=`<text class="qlab ${ph.kind}" x="${q.x}" y="${q.y}" text-anchor="${q.a}">Q<tspan baseline-shift="sub" font-size="9">${sub}</tspan> ${verb}${st.nominal?'':` <tspan font-weight="400" font-size="11.5">${fE(Math.abs(ph.Q))}</tspan>`}</text>`;
+    if(schem){ // como el libro: línea de puntos desde el punto 2 (caliente) o 3 (frío) y el foco a la derecha
+      const v=vpos(hot?1:2), x2=v.x+(narrow?22:34);
+      labs+=`<line x1="${v.x+6}" y1="${v.y}" x2="${x2}" y2="${v.y}" stroke="${hot?'#b4225a':'#1f72c0'}" stroke-width="1" stroke-dasharray="2 3"/><text class="qlab ${ph.kind}" x="${x2+4}" y="${v.y+4}">T<tspan baseline-shift="sub" font-size="9">${sub}</tspan> = ${fT(hot?m.Tc:m.Tf)}${narrow?'':` <tspan font-weight="400">(foco ${hot?'caliente':'frío'})</tspan>`}</text>`;
+    } else {
+      const tl=place(hot?(m.rev?0.12:0.88):(m.rev?0.88:0.12),16);
+      labs+=`<text class="qlab ${ph.kind}" x="${tl.x}" y="${tl.y}" text-anchor="${tl.a}">T<tspan baseline-shift="sub" font-size="9">${sub}</tspan> = ${fT(hot?m.Tc:m.Tf)}</text>`;
+    }
+  });
+  if(pxA>4500&&thick>24){
+    if(schem){ const w=narrow?28:40; labs+=`<path d="M${Cx-w/2} ${Cy-4} H${Cx+w/2-9} V${Cy-9} L${Cx+w/2+3} ${Cy} L${Cx+w/2-9} ${Cy+9} V${Cy+4} H${Cx-w/2}Z" fill="${m.rev?'#1f72c0':'#b4225a'}" opacity=".75" transform="${m.rev?`rotate(180 ${Cx} ${Cy})`:''}"/><text class="qlab w" x="${Cx}" y="${Cy+24}" text-anchor="middle">W${narrow?'':` ${m.rev?'consumido':'neto'}`}${st.nominal||narrow?'':` <tspan font-weight="400">${fE(m.W)}</tspan>`}</text>`; }
+    else labs+=`<text class="qlab w" x="${Cx}" y="${Cy+4}" text-anchor="middle">W ${m.rev?'consumido':'neto'} (área)</text>`;
+  }
+  // vértices
+  const cxs=[0,1,2,3].reduce((a,i)=>a+vpos(i).x,0)/4, cys=[0,1,2,3].reduce((a,i)=>a+vpos(i).y,0)/4;
+  let kps='';
+  for(let i=0;i<4;i++){ const {x,y}=vpos(i); const dx=x-cxs, dy=y-cys, L=Math.hypot(dx,dy)||1; const on=st.snapped&&vertexAt()===i;
+    kps+=`<circle class="kp${on?' on':''}" cx="${x}" cy="${y}" r="4.5"/><text class="kpl" x="${x+dx/L*15}" y="${y+dy/L*15}">${i+1}</text>`; }
+  PX={pos,M,ih,kp:[0,1,2,3].map(vpos)};
+  s.innerHTML=`<defs>${clip}</defs>${g}<g clip-path="url(#pc)"><path class="${m.rev?'area-r':'area-m'}" d="${area}Z"/>${guides}${drops}${segs}${arrows}</g>${labs}${kps}<g id="bLayer"></g>`;
+  drawB();
+}
+function vertexAt(){ const m=st.m; const i=Math.round(st.s)%4; return m.phases[i].a; }
+function drawB(){
+  const L=$('#bLayer'); if(!L||!PX) return; const {x,y}=PX.pos(st.s), {M,ih}=PX;
+  L.innerHTML=`<line class="${st.snapped?'vsnap':'vline'}" x1="${x}" x2="${x}" y1="${y}" y2="${M.t+ih}"/><line class="hline" x1="${M.l}" x2="${x}" y1="${y}" y2="${y}"/><circle class="pt" cx="${x}" cy="${y}" r="6.5"/><text class="ptl" x="${x+9}" y="${y-9}">b</text>`;
+}
+function setFromPointer(e){
+  if(!st.samples.length) return; const r=$('#dg').getBoundingClientRect(), px=e.clientX-r.left, py=e.clientY-r.top;
+  if(st.magnet){ const th=e.pointerType==='touch'?12:7, k=PX.kp;
+    for(let i=0;i<4;i++){ if(Math.hypot(k[i].x-px,k[i].y-py)<th){ st.s=st.m.phases.findIndex(ph=>ph.a===i); st.snapped=true; renderPoint(); return; } } }
+  let best=null,bd=1e9; for(const p of st.samples){const d=(p.x-px)**2+(p.y-py)**2; if(d<bd){bd=d;best=p;}}
+  st.s=best.s; st.snapped=false; renderPoint();
+}
+let drag=false; const dg=$('#dg');
+dg.addEventListener('pointerdown',e=>{ if(!st.m||!st.m.ok) return; if(st.playing) stopAnim(); st.started=true; updBtn(); drag=true; try{dg.setPointerCapture(e.pointerId);}catch(_){} setFromPointer(e); });
+dg.addEventListener('pointermove',e=>{ if(drag) setFromPointer(e); });
+['pointerup','pointercancel','lostpointercapture'].forEach(t=>dg.addEventListener(t,()=>drag=false));
+dg.addEventListener('keydown',e=>{ const map={ArrowRight:1,ArrowUp:1,ArrowLeft:-1,ArrowDown:-1}; if(!(e.key in map)||!st.m.ok) return; e.preventDefault(); if(st.playing) stopAnim(); st.started=true; updBtn(); st.s=(((st.s+map[e.key]*(e.shiftKey?0.25:0.02))%4)+4)%4; st.snapped=Math.abs(st.s-Math.round(st.s))<1e-9; renderPoint(); });
+function drawNote(){
+  const m=st.m;
+  $('#plotLegend').innerHTML=m.ok?`<span><i style="border-color:var(--c-liq)"></i>Isoterma del foco caliente</span><span><i style="border-color:var(--c-sol)"></i>Isoterma del foco frío</span><span><i style="border-color:var(--c-iso)"></i>Adiabática (Q = 0)</span><span><i class="d" style="border-color:var(--c-lim)"></i>Prolongación de las isotermas</span>`:'';
+  $('#plotNote').innerHTML= m.ok ? `Gas ideal (${st.g<1.5?'aire, γ = 1,4':'monoatómico, γ = 5/3'}), n = ${fnum(m.n,m.n<10?4:1)} mol. ${m.rev?'Sentido antihorario: el área encerrada es el trabajo que hay que aportar.':'Sentido horario: el área encerrada es el trabajo neto que da el motor.'}${st.view==='schem'?' <b>Vista ajustada:</b> forma como la del libro, pero con medidas que salen de tus datos: cuanto mayor es T<sub>c</sub>/T<sub>f</sub>, más alto es el ciclo (adiabáticas más largas), y cuanto mayor es V<sub>2</sub>/V<sub>1</sub>, más ancho. No está a escala, por eso no hay números en los ejes. Los valores de los paneles son los reales; elige una vista «Real» para ver las proporciones exactas.':''}${st.view==='fit'?' Vista ajustada: los ejes no empiezan en 0 para que el ciclo se vea grande.':st.view==='log'?' En escala logarítmica las isotermas y las adiabáticas son rectas (pendientes −1 y −γ).':''}${m.Tc/m.Tf<1.25&&st.view!=='schem'?' Con focos tan próximos el ciclo es estrecho de verdad: isotermas y adiabáticas casi coinciden.':''}${st.nominal?' Escala de energía de ejemplo (Q<sub>c</sub> = 1.000 J).':''}` : '';
+}
+
+/* ---------- panel de fase + pistón ---------- */
+function drawPhase(){
+  const m=st.m;
+  if(!m.ok){ ['cP','cV','cT'].forEach(id=>$('#'+id).textContent='—'); $('#ptabs').innerHTML=''; $('#phStack').innerHTML='<div class="pv on"><h3 class="ph-t">Completa los datos</h3><p>Introduce al menos las temperaturas de los focos (o los datos que permitan calcularlas).</p></div>'; $('#psStack').innerHTML=''; $('#realStack').innerHTML=''; $('#ps').innerHTML=''; return; }
+  const cur=stateAt(m,st.s).i, dd=dE(m.Qc/EU.f), fx=v=>st.nominal?'':fE(v,dd);
+  $('#ptabs').innerHTML=m.phases.map((p,j)=>{const tj=phaseText(m,j); return `<button data-i="${j}" aria-pressed="${j===cur}"><b>${tj.a}→${tj.b}</b><small>${tj.short}</small></button>`;}).join('');
+  $$('#ptabs button').forEach(b=>b.addEventListener('click',()=>{ stopAnim(); st.started=true; updBtn(); st.s=+b.dataset.i+0.3; st.snapped=false; renderPoint(); }));
+  let main='', pis='', real='';
+  m.phases.forEach((ph,i)=>{ const t=phaseText(m,i), on=i===cur?' on':'';
+    const Qn= ph.type==='iso' ? (ph.kind==='hot'?'Q<sub>c</sub>':'Q<sub>f</sub>') : '';
+    const signs= ph.type==='iso'
+      ? `<dt>Q</dt><dd>${ph.Q>0?'entra (Q > 0)':'sale (Q < 0)'}: es ${Qn}</dd><dd class="v">${fx(ph.Q)}</dd><dt>W</dt><dd>${ph.W>0?'lo hace el gas (W > 0)':'lo recibe el gas (W < 0)'}</dd><dd class="v">${fx(ph.W)}</dd><dt>ΔU</dt><dd>0 (T constante)</dd><dd class="v">${fx(0)}</dd>`
+      : `<dt>Q</dt><dd>0 (aislado)</dd><dd class="v">${fx(0)}</dd><dt>W</dt><dd>${ph.W>0?'lo hace el gas (W > 0)':'lo recibe el gas (W < 0)'}</dd><dd class="v">${fx(ph.W)}</dd><dt>ΔU</dt><dd>${ph.dU<0?'baja: el gas se enfría':'sube: el gas se calienta'}</dd><dd class="v">${fx(ph.dU)}</dd>`;
+    main+=`<div class="pv${on}" data-i="${i}"><h3 class="ph-t">Fase ${t.a} → ${t.b} · ${t.name}</h3><span class="chip ${ph.kind}">${t.chip}</span>${t.what}<dl class="signs">${signs}</dl>${st.nominal?'<p class="small">Introduce un dato de energía para ver las cuentas de esta fase.</p>':t.eq}</div>`;
+    const base= ph.type==='ad'?'Base rayada: cilindro aislado (sin calor).': ph.kind==='hot'?'Base roja: en contacto con el foco caliente.':'Base azul: en contacto con el foco frío.';
+    pis+=`<div class="pv${on}"><p>El pistón <b>${ph.exp?'sube':'baja'}</b>: el gas ${ph.exp?'se expande y empuja (W > 0)':'se comprime (W < 0)'}. ${base} El color del gas indica su temperatura (azul = T<sub>f</sub>, rojo = T<sub>c</sub>).</p></div>`;
+    real+=`<div class="pv${on}"><div class="real">${t.real}</div></div>`;
+  });
+  $('#phStack').innerHTML=main; $('#psStack').innerHTML=pis; $('#realStack').innerHTML=real;
+}
+function showPhase(i){
+  for(const id of ['#phStack','#psStack','#realStack']) $$(id+'>.pv').forEach((d,j)=>d.classList.toggle('on',j===i));
+  $$('#ptabs button').forEach((b,j)=>b.setAttribute('aria-pressed',j===i));
+}
+function drawCoord(){
+  const m=st.m; if(!m.ok) return; const Sx=stateAt(m,st.s);
+  $('#cP').textContent=fP(Sx.p); $('#cV').textContent=fV(Sx.V); $('#cT').textContent=fT(Sx.T);
+  $('#prog').style.width=(100*Sx.t).toFixed(1)+'%';
+}
+function mix(a,b,t){ return a.map((x,i)=>Math.round(x+(b[i]-x)*t)); }
+function drawPiston(){
+  const m=st.m, s=$('#ps'); if(!m.ok) return;
+  const Sx=stateAt(m,st.s), ph=Sx.ph, Vmin=Math.min(...m.V), Vmax=Math.max(...m.V);
+  const fV_= (Math.log(Sx.V)-Math.log(Vmin))/(Math.log(Vmax)-Math.log(Vmin)||1); // escala logarítmica: el movimiento se aprecia en todas las fases
+  const x0=22,x1=96,yTop=18,yBase=186, yP=yBase-26-fV_*(yBase-26-yTop-22);
+  const tT=(Sx.T-m.Tf)/(m.Tc-m.Tf), col=mix([31,114,192],[180,34,90],Math.max(0,Math.min(1,tT)));
+  const baseFill= ph.type==='ad'?'url(#hatch)': ph.kind==='hot'?'#b4225a':'#1f72c0';
+  const moving= Sx.t>0&&Sx.t<1, up=ph.exp;
+  let g=`<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#eef1f4"/><line x1="0" y1="0" x2="0" y2="6" stroke="#8a96a3" stroke-width="2"/></pattern></defs>`;
+  g+=`<rect x="${x0}" y="${yP+10}" width="${x1-x0}" height="${yBase-yP-10}" fill="rgba(${col.join(',')},.45)"/>`;
+  g+=`<line x1="${x0}" y1="${yTop}" x2="${x0}" y2="${yBase}" stroke="#2b3a48" stroke-width="3"/><line x1="${x1}" y1="${yTop}" x2="${x1}" y2="${yBase}" stroke="#2b3a48" stroke-width="3"/>`;
+  g+=`<rect x="${x0+2}" y="${yP}" width="${x1-x0-4}" height="10" fill="#465361" rx="1"/><rect x="${(x0+x1)/2-3}" y="${yTop-14}" width="6" height="${yP-yTop+14}" fill="#465361"/>`;
+  g+=`<rect x="${x0-6}" y="${yBase}" width="${x1-x0+12}" height="12" fill="${baseFill}" stroke="${ph.type==='ad'?'#8a96a3':'none'}"/>`;
+  g+=`<text x="${(x0+x1)/2}" y="${(yP+10+yBase)/2}" text-anchor="middle" dominant-baseline="central" font-family="IBM Plex Mono,monospace" font-size="11" fill="#17202a">${ftrim(Sx.T,0)} K</text>`;
+  // flecha de movimiento del pistón (W)
+  const ax=x1+14, ay=yP+5;
+  g+= up ? `<path d="M${ax} ${ay+14} V${ay-8}" stroke="#0d8577" stroke-width="2.4"/><path d="M${ax-5} ${ay-6} L${ax} ${ay-15} L${ax+5} ${ay-6}Z" fill="#0d8577"/>`
+         : `<path d="M${ax} ${ay-14} V${ay+8}" stroke="#0d8577" stroke-width="2.4"/><path d="M${ax-5} ${ay+6} L${ax} ${ay+15} L${ax+5} ${ay+6}Z" fill="#0d8577"/>`;
+  g+=`<text x="${ax}" y="${up?ay+30:ay-24}" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="10.5" fill="#0d8577">W${ph.W>0?'>':'<'}0</text>`;
+  // flecha de calor
+  if(ph.type==='iso'){ const c=ph.kind==='hot'?'#b4225a':'#1f72c0', cx=(x0+x1)/2, inn=ph.Q>0;
+    g+= inn ? `<path d="M${cx} ${yBase+40} V${yBase+20}" stroke="${c}" stroke-width="2.4"/><path d="M${cx-5} ${yBase+22} L${cx} ${yBase+13} L${cx+5} ${yBase+22}Z" fill="${c}"/>`
+            : `<path d="M${cx} ${yBase+14} V${yBase+34}" stroke="${c}" stroke-width="2.4"/><path d="M${cx-5} ${yBase+32} L${cx} ${yBase+41} L${cx+5} ${yBase+32}Z" fill="${c}"/>`;
+    g+=`<text x="${cx+10}" y="${yBase+34}" font-family="IBM Plex Sans,sans-serif" font-size="11.5" font-weight="600" fill="${c}">Q<tspan baseline-shift="sub" font-size="8">${ph.kind==='hot'?'c':'f'}</tspan></text>`;
+  } else g+=`<text x="${(x0+x1)/2}" y="${yBase+30}" text-anchor="middle" font-family="IBM Plex Sans,sans-serif" font-size="11" fill="#6f7d8b">aislado</text>`;
+  s.innerHTML=g;
+}
+
+/* ---------- diagrama de la máquina ---------- */
+function drawMachine(){
+  const s=$('#mc'), W=s.clientWidth, H=s.clientHeight; if(!W) return; s.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  const m=st.m; if(!m.ok){ s.innerHTML=`<text class="placeholder" x="${W/2}" y="${H/2}" text-anchor="middle">Sin datos suficientes</text>`; $('#machTxt').innerHTML=''; return; }
+  const Sx=stateAt(m,st.s), act=Sx.ph.type==='ad'?'w':Sx.ph.kind;
+  const cx=Math.min(W*0.38, W/2), bw=Math.min(200,W-20), bh=44, cy=H/2, rr=28;
+  const wid=E=>6+22*Math.abs(E)/m.Qc;
+  function arrow(x1,y1,x2,y2,w,cls){ const L=Math.hypot(x2-x1,y2-y1), ux=(x2-x1)/L, uy=(y2-y1)/L, nx=-uy, ny=ux, hl=Math.min(16,L*0.45), hw=w/2+7; const bx=x2-ux*hl, by=y2-uy*hl;
+    return `<path class="marr ${cls}${act===cls?'':' dim'}" d="M${x1+nx*w/2} ${y1+ny*w/2} L${bx+nx*w/2} ${by+ny*w/2} L${bx+nx*hw} ${by+ny*hw} L${x2} ${y2} L${bx-nx*hw} ${by-ny*hw} L${bx-nx*w/2} ${by-ny*w/2} L${x1-nx*w/2} ${y1-ny*w/2}Z"/>`; }
+  const top=6, bot=H-6-bh, bx=Math.max(8,cx-bw/2);
+  let g=`<rect class="fbox hot" x="${bx}" y="${top}" width="${bw}" height="${bh}" rx="8"/><text class="ftxt" x="${bx+bw/2}" y="${top+16}">Foco caliente</text><text class="ftxt2" x="${bx+bw/2}" y="${top+32}">${fT(m.Tc)} · ${fTC(m.Tc)}</text>`;
+  g+=`<rect class="fbox cold" x="${bx}" y="${bot}" width="${bw}" height="${bh}" rx="8"/><text class="ftxt" x="${bx+bw/2}" y="${bot+16}">Foco frío</text><text class="ftxt2" x="${bx+bw/2}" y="${bot+32}">${fT(m.Tf)} · ${fTC(m.Tf)}</text>`;
+  const wx2=Math.min(W-8, cx+rr+86);
+  if(!m.rev) g+=arrow(cx,top+bh,cx,cy-rr-2,wid(m.Qc),'hot')+arrow(cx,cy+rr,cx,bot-2,wid(m.Qf),'cold')+arrow(cx+rr,cy,wx2,cy,wid(m.W),'w');
+  else g+=arrow(cx,bot,cx,cy+rr+2,wid(m.Qf),'cold')+arrow(cx,cy-rr,cx,top+bh+2,wid(m.Qc),'hot')+arrow(wx2,cy,cx+rr+2,cy,wid(m.W),'w');
+  const t=phaseText(m,Sx.i);
+  g+=`<circle class="mcirc" cx="${cx}" cy="${cy}" r="${rr}"/><text class="mctxt" x="${cx}" y="${cy}">${t.a}→${t.b}</text>`;
+  const qx=cx+Math.max(wid(m.Qc),wid(m.Qf))/2+12, yq1=(top+bh+cy-rr)/2, yq2=(cy+rr+bot)/2;
+  const val=v=>st.nominal?'':fE(v);
+  g+=`<text class="mlab" x="${qx}" y="${yq1-2}">Q<tspan baseline-shift="sub" font-size="10">c</tspan></text><text class="mval" x="${qx}" y="${yq1+17}">${val(m.Qc)}</text>`;
+  g+=`<text class="mlab" x="${qx}" y="${yq2-2}">Q<tspan baseline-shift="sub" font-size="10">f</tspan></text><text class="mval" x="${qx}" y="${yq2+17}">${val(m.Qf)}</text>`;
+  const wl=cx+rr+10;
+  g+=`<text class="mlab" x="${wl}" y="${cy-wid(m.W)/2-10}">W</text><text class="mval" x="${wl}" y="${cy+wid(m.W)/2+18}">${val(m.W)}</text>`;
+  // efecto útil
+  const uy= m.mode==='motor'? cy+wid(m.W)/2+34 : m.mode==='frigo'? yq2+30 : yq1+30;
+  g+=`<text class="useful" x="${m.mode==='motor'?wl:qx}" y="${uy}">EFECTO ÚTIL</text>`;
+  s.innerHTML=g;
+  $('#machTitle').textContent= m.mode==='motor'?'Diagrama del motor térmico':m.mode==='frigo'?'Diagrama de la máquina frigorífica':'Diagrama de la bomba de calor';
+  const phTxt= act==='w' ? `En la fase ${t.a}→${t.b} no hay calor, solo trabajo.` : `En la fase ${t.a}→${t.b} se resalta ${act==='hot'?'Q<sub>c</sub>':'Q<sub>f</sub>'}.`;
+  $('#machTxt').innerHTML= (m.mode==='motor'
+    ? 'Del calor Q<sub>c</sub> que entra, solo una parte sale como trabajo W; el resto, Q<sub>f</sub>, se cede al foco frío. Por el segundo principio, Q<sub>f</sub> nunca puede ser 0. '
+    : m.mode==='frigo' ? 'Gastando el trabajo W se saca el calor Q<sub>f</sub> del interior (foco frío) y se expulsa Q<sub>c</sub> = Q<sub>f</sub> + W a la cocina. Sin W sería imposible (enunciado de Clausius). '
+    : 'Gastando el trabajo W se toma Q<sub>f</sub> del aire exterior y se entrega Q<sub>c</sub> = Q<sub>f</sub> + W a la casa: llega más calor que la energía eléctrica gastada. ');
+}
+
+/* ---------- cálculos ---------- */
+function bigHTML(m,sol){
+  const v=sol.v; if(v.eta==null) return '<div class="bigr"><div class="lab">Eficiencia ideal</div><div class="val">—</div><div class="sub">Faltan datos.</div></div>';
+  if(st.mode==='motor') return `<div class="bigr"><div class="lab">Rendimiento ideal (Carnot)</div><div class="val">${fmt(100*v.eta,1)} %</div><div class="sub">η = ${fnum(v.eta,4)}. Ningún motor entre estos focos puede superarlo.</div><div class="meter"><i style="width:${(100*v.eta).toFixed(1)}%"></i></div></div>`;
+  const c=st.mode==='frigo'?(1-v.eta)/v.eta:1/v.eta;
+  return `<div class="bigr"><div class="lab">${st.mode==='frigo'?'Eficiencia ideal frigorífica':'Eficiencia ideal de la bomba'} (COP)</div><div class="val">${fnum(c,2)}</div><div class="sub">Equivale a un ${fmt(100*c,0)} %: por cada julio de trabajo ${st.mode==='frigo'?`se extraen ${fnum(c,2)} J del foco frío`:`se entregan ${fnum(c,2)} J al foco caliente`}. Un motor entre estos focos tendría η = ${fmt(100*v.eta,1)} %.</div></div>`;
+}
+function drawCalc(){
+  const m=st.m, sol=st.sol, v=sol.v;
+  $('#calcBig').innerHTML=bigHTML(m,sol);
+  const bad=sol.invalid.length||sol.conflicts.length||KEYS.some(k=>st.u[k]!=null&&isNaN(st.u[k]));
+  if(bad){ $('#calcSteps').innerHTML='<p class="warn">Corrige los datos marcados en rojo para ver los cálculos.</p>'; $('#tStates').innerHTML=''; $('#tBal').innerHTML=''; return; }
+  const steps=[]; const tagU=k=>`<span class="tag u">dato</span>`;
+  const given=KEYS.filter(k=>sol.src[k]==='user');
+  if(!given.length){ $('#calcSteps').innerHTML='<p class="small">Introduce datos arriba: aquí aparecerá la resolución paso a paso.</p>'; $('#tStates').innerHTML=''; $('#tBal').innerHTML=''; return; }
+  const gv=k=>{ const x=toDisp(k,v[k]); return `${nameOf(k)} = ${dispStr(k,x)}${unitOf(k)?' '+unitOf(k):''}`; };
+  steps.push(['Datos',`${given.map(gv).join(' · ')}`,'']);
+  if(st.tu==='C'&&(sol.src.Tc==='user'||sol.src.Tf==='user')){
+    const parts=[]; if(sol.src.Tc==='user') parts.push(Tc_+EQ+mn(ftrim(v.Tc-K0,2))+PL+mn('273,15')+EQ+nK(v.Tc)); if(sol.src.Tf==='user') parts.push(Tf_+EQ+mn(ftrim(v.Tf-K0,2))+PL+mn('273,15')+EQ+nK(v.Tf));
+    steps.push(['Pasar a kelvin','Las fórmulas de Carnot solo funcionan con temperatura absoluta.',MB(parts.join(mt('  ')))]);
+  }
+  if(st.mode!=='motor'&&sol.src.eta==='user') steps.push(['Rendimiento equivalente','El COP fija la relación entre temperaturas: Q<sub>f</sub>/Q<sub>c</sub> = T<sub>f</sub>/T<sub>c</sub>.','']);
+  for(const tr of sol.trace){ const st_=stepFor(tr.id,v,st.mode); if(st_) steps.push([st_[0]+` <span class="tag c">${nameOf(tr.t)}</span>`,st_[1],st_[2]]); }
+  // COP explícito si se calculó desde temperaturas en modo motor no aplica
+  if(m.ok&&!st.nominal){
+    steps.push(['Comprobación (primer principio)','En un ciclo el gas vuelve al estado inicial: ΔU = 0, luego el calor neto es igual al trabajo neto.',
+      MB(mi('Δ'),sb('U','ciclo'),EQ,mn('0'),mo(' ⇒ '),Qc_,MI,Qf_,EQ,nE(v.Qc),MI,nE(v.Qf),EQ,nE(v.Qc-v.Qf),EQ,W_)]);
+    steps.push(['Gas ideal y diagrama p‑V',`Cantidad de gas que cumple los datos con V<sub>2</sub>/V<sub>1</sub> = ${fnum(m.r,2)} y γ = ${fnum(m.g,3)}; las adiabáticas cumplen TV<sup>γ−1</sup> = cte.`,
+      MB(mi('n'),EQ,fr(Qc_,mi('R')+Tc_+mi('ln')+pr(V_(2)+mo('/')+V_(1))),EQ,fr(mn(fnum(m.Qc,dE(m.Qc)))+mt(' J'),mn('8,314')+DOT+nK(m.Tc)+DOT+mi('ln')+pr(mn(fnum(m.r,2)))),EQ,mn(fnum(m.n,m.n<10?4:2)),mt(' mol'))
+     +MB(V_(1),EQ,fr(mi('n')+mi('R')+Tc_,p_(1)),EQ,mt(fV(m.V[0])),mt('  '),V_(2),EQ,mt(fV(m.V[1])))
+     +MB(V_(3),EQ,V_(2),`<msup><mrow><mo>(</mo>${fr(Tc_,Tf_)}<mo>)</mo></mrow><mrow><mn>1</mn><mo>/</mo><mo>(</mo><mi>γ</mi><mo>−</mo><mn>1</mn><mo>)</mo></mrow></msup>`,EQ,mt(fV(m.V[2])),mt('  '),V_(4),EQ,V_(1),`<msup><mrow><mo>(</mo>${fr(Tc_,Tf_)}<mo>)</mo></mrow><mrow><mn>1</mn><mo>/</mo><mo>(</mo><mi>γ</mi><mo>−</mo><mn>1</mn><mo>)</mo></mrow></msup>`,EQ,mt(fV(m.V[3])))]);
+  }
+  $('#calcSteps').innerHTML=steps.map(([h,p,x],i)=>`<div class="step"><h3>${i+1}. ${h}</h3><p>${p}</p>${x}</div>`).join('');
+  if(!m.ok||st.nominal){ $('#tStates').innerHTML=''; $('#tBal').innerHTML=''; return; }
+  $('#tStates').innerHTML=`<thead><tr><th>Punto</th><th class="num">p</th><th class="num">V</th><th class="num">T</th></tr></thead><tbody>${m.V.map((x,i)=>`<tr><td>${i+1}</td><td class="num">${fP(m.P[i])}</td><td class="num">${fV(x)}</td><td class="num">${fT(m.T[i])}</td></tr>`).join('')}</tbody>`;
+  const d=dE(m.Qc/EU.f), rd=x=>Math.round(x/EU.f*10**d)/10**d;
+  const rows=m.phases.map((ph,i)=>{const t=phaseText(m,i); return {lab:`${t.a}→${t.b}`,name:t.name,Q:rd(ph.Q),W:rd(ph.W),U:rd(ph.dU)};});
+  const sum=k=>Math.round(rows.reduce((a,r)=>a+r[k],0)*10**d)/10**d, cur=stateAt(m,st.s).i;
+  $('#tBal').innerHTML=`<thead><tr><th>Fase</th><th>Proceso</th><th class="num">Q (${EU.n})</th><th class="num">W (${EU.n})</th><th class="num">ΔU (${EU.n})</th></tr></thead><tbody>${rows.map((r,i)=>`<tr${i===cur?' class="on"':''}><td>${r.lab}</td><td>${r.name}</td><td class="num">${fnum(r.Q,d)}</td><td class="num">${fnum(r.W,d)}</td><td class="num">${fnum(r.U,d)}</td></tr>`).join('')}<tr class="tot"><td>Ciclo</td><td>Total</td><td class="num">${fnum(sum('Q'),d)}</td><td class="num">${fnum(sum('W'),d)}</td><td class="num">${fnum(sum('U'),d)}</td></tr></tbody>`;
+}
+
+/* ---------- casos y ejemplos ---------- */
+function renderCases(){
+  $('#sysbar').innerHTML=CASES.map(c=>`<button class="sysbtn" data-id="${c.id}" aria-pressed="${st.caseId===c.id}"><b>${c.t}</b><span>${c.s}</span></button>`).join('');
+  $$('#sysbar button').forEach(b=>b.addEventListener('click',()=>{const c=CASES.find(x=>x.id===b.dataset.id); st.caseId=c.id; renderCases(); loadSet(c.set);}));
+  const c=CASES.find(x=>x.id===st.caseId);
+  $('#sysdesc').innerHTML= c? c.d : `Datos propios · ${MODE_TXT[st.mode]}. Escribe en cualquier casilla; las naranjas se recalculan al momento.`;
+}
+function renderExamples(){
+  $('#exList').innerHTML=EXAMPLES.map(x=>`<button class="abtn" data-id="${x.id}" aria-pressed="${st.exId===x.id}">${x.t}<small>${x.s}</small></button>`).join('');
+  $$('#exList button').forEach(b=>b.addEventListener('click',()=>{st.exId=b.dataset.id; renderExamples();}));
+  const x=EXAMPLES.find(e=>e.id===st.exId), sp=x.set, u=sp.u;
+  const mm=model({mode:sp.mode,Tc:u.Tc,Tf:u.Tf,E:1000,g:1.4,r:2,p1:1e6,f:0});
+  $('#exDetail').innerHTML=`<h4>${x.t}</h4>${x.body(mm)}<div><button class="btn" id="exLoad">Cargar en el simulador</button></div><p class="small">Fuente: ${x.src}</p>`;
+  $('#exLoad').addEventListener('click',()=>{ const c=CASES.find(c=>c.set===sp); st.caseId=c?c.id:null; renderCases(); loadSet(sp); $('#fgroups').scrollIntoView({behavior:'smooth',block:'start'}); });
+}
+
+/* ---------- render ---------- */
+function renderPoint(){
+  if(!st.m.ok) return; drawB(); drawCoord(); drawPiston(); drawMachine();
+  const i=stateAt(st.m,st.s).i;
+  $$('#dg .ln').forEach((p,j)=>p.classList.toggle('on',j===i));
+  $$('#dg .kp').forEach((c,j)=>c.classList.toggle('on',st.snapped&&vertexAt()===j));
+  if(i!==st.lastPhase){ st.lastPhase=i; showPhase(i); $$('#tBal tbody tr').forEach((r,j)=>r.classList.toggle('on',j===i)); }
+}
+function renderAll(){
+  $('#rOut').textContent=fnum(st.r,2); $('#pOut').textContent=fnum(st.p1,0)+' kPa';
+  renderFields(); drawNote(); drawPlot(); drawPhase(); drawCoord(); drawPiston(); drawMachine(); drawCalc(); renderExamples();
+  if(st.m.ok) st.lastPhase=stateAt(st.m,st.s).i;
+}
+window.__carnot={model,stateAt,solve,st};
+
+buildFields();
+$('#gas').value=String(st.g); $('#rR').value=st.r; $('#pR').value=st.p1;
+const ro=new ResizeObserver(()=>{ drawPlot(); drawMachine(); }); ro.observe($('#dg')); ro.observe($('#mc'));
+renderCases(); loadSet(CASES[0].set);
+}
+</script>
+</body>
+</html>
