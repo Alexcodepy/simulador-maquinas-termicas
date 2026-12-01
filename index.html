@@ -82,15 +82,19 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .fin input::placeholder{color:#a7b1bb;font-size:13px}
 .fin .unit{position:absolute;right:9px;font:12px var(--f-mono);color:var(--muted);pointer-events:none}
 .fin .clr{position:absolute;left:-2px;top:-8px;width:20px;height:20px;border-radius:50%;border:1px solid var(--accent);background:#fff;color:var(--accent);font:600 13px/1 var(--f-body);cursor:pointer;display:none;padding:0}
-.field.user .fin input{border-color:var(--accent);background:var(--accent-soft)}
+.field{--fc:#2b3a48;--fs:rgba(43,58,72,.07)}
+.field.k-hot{--fc:#b4225a;--fs:rgba(180,34,90,.09)} .field.k-cold{--fc:#1f72c0;--fs:rgba(31,114,192,.10)} .field.k-w{--fc:#0d8577;--fs:rgba(13,133,119,.10)}
+.field .fl b{color:var(--fc)}
+.fin .clr{border-color:var(--fc);color:var(--fc)}
+.field.user .fin input{border:2px solid var(--fc);background:var(--fs);color:var(--ink);font-weight:600}
 .field.user .fin .clr{display:block}
-.field.calc .fin input{border-color:var(--molten);background:var(--molten-soft);color:var(--molten-ink)}
-.field.bad .fin input{border-color:var(--c-liq);background:rgba(180,34,90,.08);color:var(--c-liq)}
+.field.calc .fin input{border:1.5px dashed var(--fc);background:#fff;color:var(--fc)}
+.field.bad .fin input{border:2px solid var(--molten);background:var(--molten-soft);color:var(--molten-ink)}
 .dfoot{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-top:12px}
 .status{flex:1 1 380px;border-radius:8px;padding:9px 12px;font-size:14px;background:var(--surface-2);color:var(--ink-2)}
 .status.ok{background:rgba(13,133,119,.08);color:#0a5f55}
 .status.miss{background:var(--surface-2)}
-.status.bad{background:rgba(180,34,90,.08);color:var(--c-liq)}
+.status.bad{background:var(--molten-soft);color:var(--molten-ink)}
 .lg{display:flex;flex-wrap:wrap;gap:12px;font-size:12.5px;color:var(--ink-2)}
 .lg span{display:inline-flex;align-items:center;gap:6px}
 .sw{width:14px;height:14px;border-radius:4px;border:1.5px solid;display:inline-block}
@@ -200,7 +204,8 @@ svg#mc{width:100%;height:clamp(275px,calc(100vh - 540px),320px);display:block}
 .step h3{font:600 13px var(--f-display);letter-spacing:.05em;text-transform:uppercase;color:var(--ink-2);margin:0 0 2px}
 .step p{margin:0;font-size:13.5px;color:var(--ink-2);max-width:80ch}
 .tag{text-transform:none;font:600 10.5px var(--f-mono);letter-spacing:.04em;padding:1px 6px;border-radius:4px;margin-left:6px;vertical-align:1px}
-.tag.u{background:var(--accent-soft);color:var(--accent)} .tag.c{background:var(--molten-soft);color:var(--molten-ink)}
+.tag{background:rgba(43,58,72,.07);color:#2b3a48} .tag.k-hot{background:rgba(180,34,90,.09);color:#b4225a} .tag.k-cold{background:rgba(31,114,192,.10);color:#1f72c0} .tag.k-w{background:rgba(13,133,119,.10);color:#0d8577}
+.dv.k-hot{color:#b4225a} .dv.k-cold{color:#1f72c0} .dv.k-w{color:#0d8577} .dv{font-weight:600}
 .bigr{background:var(--surface-2);border-radius:8px;padding:12px 14px}
 .bigr .lab{font:600 12px var(--f-display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .bigr .val{font:500 44px var(--f-mono);letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums}
@@ -255,7 +260,7 @@ tr.on td{background:var(--accent-soft)}
             <button data-mode="bomba">Bomba de calor</button>
           </div>
         </div>
-        <div class="lg"><span><i class="sw" style="border-color:var(--accent);background:var(--accent-soft)"></i>Tu dato</span><span><i class="sw" style="border-color:var(--molten);background:var(--molten-soft)"></i>Calculado</span><span><i class="sw" style="border-color:var(--rule)"></i>Desconocido</span></div>
+        <div class="lg"><span><i class="sw" style="border-color:#b4225a;background:rgba(180,34,90,.09)"></i>Foco caliente</span><span><i class="sw" style="border-color:#1f72c0;background:rgba(31,114,192,.10)"></i>Foco frío</span><span><i class="sw" style="border-color:#0d8577;background:rgba(13,133,119,.10)"></i>Trabajo y potencia</span><span><i class="sw" style="border-width:2px;border-color:#465361;background:rgba(43,58,72,.07)"></i>Tu dato</span><span><i class="sw" style="border-style:dashed;border-color:#465361"></i>Calculado</span></div>
       </div>
       <div class="fgroups" id="fgroups"></div>
       <div class="dfoot">
@@ -401,6 +406,7 @@ const ORDER={
   bomba:['eta_T','Tf_eta','Tc_eta','W_Pf','W_eta','Qc_W','W_QQ','Qf_QW','Qc_WQ','Qc_Qf','eta_E','P_Wf','f_PW']
 };
 const KEYS=['Tc','Tf','eta','Qc','W','Qf','f','P'];
+const KIND={Tc:'hot',Qc:'hot',Tf:'cold',Qf:'cold',W:'w',P:'w',eta:'n',f:'n'};
 function solve(u,mode){
   const v={}, src={}, trace=[];
   for(const k of KEYS){ v[k]=u[k]; src[k]=u[k]!=null?'user':null; }
@@ -513,7 +519,7 @@ function renderFields(){
   for(const k of KEYS){
     const fd=$('#fd-'+k), inp=$('#in-'+k), src=sol.src[k];
     const bad=sol.conflicts.includes(k)||sol.invalid.includes(k)||(st.u[k]!=null&&isNaN(st.u[k]));
-    fd.className='field'+(bad?' bad':src==='user'?' user':src==='calc'?' calc':'');
+    fd.className='field k-'+KIND[k]+(bad?' bad':src==='user'?' user':src==='calc'?' calc':'');
     $('#un-'+k).textContent=unitOf(k);
     if(document.activeElement!==inp){
       const val= src? toDisp(k,sol.v[k]) : null;
@@ -529,7 +535,8 @@ const fr=(a,b)=>`<mfrac><mrow>${a}</mrow><mrow>${b}</mrow></mfrac>`;
 const pr=a=>`<mo>(</mo>${a}<mo>)</mo>`;
 const MB=(...x)=>`<div class="mbox"><math display="block"><mrow>${x.join('')}</mrow></math></div>`;
 const EQ=mo('='), MI=mo('−'), PL=mo('+'), DOT=mo('·');
-const Tc_=sb('T','c'), Tf_=sb('T','f'), Qc_=sb('Q','c'), Qf_=sb('Q','f'), W_=mi('W'), eta_=mi('η'), P_=mi('P'), f_=mi('f');
+const sbc=(b,x,c)=>`<msub mathcolor="${c}"><mi>${b}</mi><mi>${x}</mi></msub>`;
+const Tc_=sbc('T','c','#b4225a'), Tf_=sbc('T','f','#1f72c0'), Qc_=sbc('Q','c','#b4225a'), Qf_=sbc('Q','f','#1f72c0'), W_='<mi mathcolor="#0d8577">W</mi>', eta_=mi('η'), P_=mi('P'), f_=mi('f');
 const COPf_=`<msub><mi>COP</mi><mtext>frig</mtext></msub>`, COPb_=`<msub><mi>COP</mi><mtext>bomba</mtext></msub>`;
 const V_=i=>sb('V',String(i)), p_=i=>sb('p',String(i));
 const nK=v=>mn(ftrim(v,2))+mt(' K');
@@ -922,14 +929,14 @@ function drawCalc(){
   const steps=[]; const tagU=k=>`<span class="tag u">dato</span>`;
   const given=KEYS.filter(k=>sol.src[k]==='user');
   if(!given.length){ $('#calcSteps').innerHTML='<p class="small">Introduce datos arriba: aquí aparecerá la resolución paso a paso.</p>'; $('#tStates').innerHTML=''; $('#tBal').innerHTML=''; return; }
-  const gv=k=>{ const x=toDisp(k,v[k]); return `${nameOf(k)} = ${dispStr(k,x)}${unitOf(k)?' '+unitOf(k):''}`; };
+  const gv=k=>{ const x=toDisp(k,v[k]); return `<span class="dv k-${KIND[k]}">${nameOf(k)} = ${dispStr(k,x)}${unitOf(k)?' '+unitOf(k):''}</span>`; };
   steps.push(['Datos',`${given.map(gv).join(' · ')}`,'']);
   if(st.tu==='C'&&(sol.src.Tc==='user'||sol.src.Tf==='user')){
     const parts=[]; if(sol.src.Tc==='user') parts.push(Tc_+EQ+mn(ftrim(v.Tc-K0,2))+PL+mn('273,15')+EQ+nK(v.Tc)); if(sol.src.Tf==='user') parts.push(Tf_+EQ+mn(ftrim(v.Tf-K0,2))+PL+mn('273,15')+EQ+nK(v.Tf));
     steps.push(['Pasar a kelvin','Las fórmulas de Carnot solo funcionan con temperatura absoluta.',MB(parts.join(mt('  ')))]);
   }
   if(st.mode!=='motor'&&sol.src.eta==='user') steps.push(['Rendimiento equivalente','El COP fija la relación entre temperaturas: Q<sub>f</sub>/Q<sub>c</sub> = T<sub>f</sub>/T<sub>c</sub>.','']);
-  for(const tr of sol.trace){ const st_=stepFor(tr.id,v,st.mode); if(st_) steps.push([st_[0]+` <span class="tag c">${nameOf(tr.t)}</span>`,st_[1],st_[2]]); }
+  for(const tr of sol.trace){ const st_=stepFor(tr.id,v,st.mode); if(st_) steps.push([st_[0]+` <span class="tag k-${KIND[tr.t]}">${nameOf(tr.t)}</span>`,st_[1],st_[2]]); }
   // COP explícito si se calculó desde temperaturas en modo motor no aplica
   if(m.ok&&!st.nominal){
     steps.push(['Comprobación (primer principio)','En un ciclo el gas vuelve al estado inicial: ΔU = 0, luego el calor neto es igual al trabajo neto.',
