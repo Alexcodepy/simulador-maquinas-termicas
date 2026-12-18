@@ -763,17 +763,16 @@ let PX=null;
    Escala fija para todos los casos (así se aprecia la diferencia). No está a escala real: los valores numéricos son los del modelo. */
 function sat(x,c){ return 1-Math.exp(-x/c); }
 function dispGeom(m){
-  // Horizontal: el avance en V de cada lado es una función creciente F de su relación real de volúmenes
-  // (isoterma: ×r; adiabática: ×k, con k = (Tc/Tf)^(1/(γ−1))). Así el orden de V1…V4 en el eje es SIEMPRE el real
-  // (p. ej. si V4 > V2, el 4 queda a la derecha del 2), y F se satura para que el ciclo no se alargue.
-  // Vertical: pendientes fijas (isoterma suave, adiabática empinada) para que se lea como en el libro.
-  // Es un esquema: no está a escala y el eje de presiones no lleva valores.
-  const F=x=>0.12+0.9*sat(x,1.1);
-  const xu=F(Math.log(m.r)), xa=F(Math.log(m.Tc/m.Tf)/(m.g-1));
-  const u=[xu,0.45*xu], a=[xa,1.6*xa];
+  // Esquema para estudiar, con la disposición del diagrama del libro:
+  //   1 arriba a la izquierda, 2 a media altura a la derecha, 4 entre 1 y 2 (más abajo), 3 abajo a la derecha.
+  //   Isotermas suaves y adiabáticas empinadas, para que se distingan de un vistazo.
+  // El tamaño sí depende de los datos: el ciclo es más alto cuanto mayor es Tc/Tf (adiabáticas más largas)
+  // y más ancho cuanto mayor es la relación de volúmenes de la isoterma. No está a escala.
+  const D=0.42+0.5*sat(Math.log(m.Tc/m.Tf),0.6);     // caída de presión en la adiabática (alto del ciclo)
+  const Wd=0.55+0.3*sat(Math.log(m.r),1.0);           // avance en volumen en la isoterma (ancho del ciclo)
+  const u=[Wd,0.42*Wd], a=[0.28*D,D];
   const P1=[0,0], P2=u, P4=a, P3=[u[0]+a[0],u[1]+a[1]];
-  const XM=Math.max(1.55,P3[0]), YM=Math.max(1.55,P3[1]);   // escala fija (se reduce solo si el ciclo no cabe)
-  return {V:[P1,P2,P3,P4], XM, YM};
+  return {V:[P1,P2,P3,P4], XM:1.25, YM:1.35};
 }
 function bez(A,B,kappa,u){ const K=[A[0],B[1]], Mx=(A[0]+B[0])/2, My=(A[1]+B[1])/2, C=[Mx+kappa*(K[0]-Mx), My+kappa*(K[1]-My)];
   const w=1-u; return [w*w*A[0]+2*w*u*C[0]+u*u*B[0], w*w*A[1]+2*w*u*C[1]+u*u*B[1]]; }
@@ -850,12 +849,15 @@ function drawPlot(){
   // etiquetas de calor y de los focos
   let labs='';
   m.phases.forEach((ph,i)=>{ if(ph.type!=='iso') return; const hot=ph.kind==='hot', sub=hot?'c':'f';
-    const place=(t,off)=>{ const p=pos(i+t), A=pos(i+t-0.05), B=pos(i+t+0.05); const tx=B.x-A.x, ty=B.y-A.y, tl=Math.hypot(tx,ty)||1; let nx=-ty/tl, ny=tx/tl; if(hot? nx<0 : nx>0){nx=-nx;ny=-ny;} return {x:p.x+nx*off, y:p.y+ny*off+(ny>0?10:0), a:nx>=0?'start':'end'}; };
-    const q=place(0.5,14), verb=ph.Q>0?'entra':'sale';
+    const place=(t,off)=>{ const p=pos(i+t), A=pos(i+t-0.05), B=pos(i+t+0.05); const tx=B.x-A.x, ty=B.y-A.y, tl=Math.hypot(tx,ty)||1; let nx=-ty/tl, ny=tx/tl; if(hot? nx<0 : nx>0){nx=-nx;ny=-ny;} return {x:p.x+nx*off, y:p.y+ny*off+(ny>0?10:0), a:nx>=0?'start':'end', px:p.x, py:p.y, nx, ny}; };
+    const q=place(0.5,schem?44:14), verb=ph.Q>0?'entra':'sale';
+    if(schem){ const c=place(0.5,0), inn=ph.Q>0, r0=inn?32:7, r1=inn?7:32;   // flecha de calor
+      const x0=c.px+c.nx*r0, y0=c.py+c.ny*r0, x1=c.px+c.nx*r1, y1=c.py+c.ny*r1, ux=(x1-x0)/25, uy=(y1-y0)/25;
+      labs+=`<line x1="${x0}" y1="${y0}" x2="${x1-ux*6}" y2="${y1-uy*6}" stroke="${hot?'#b4225a':'#1f72c0'}" stroke-width="2.4" stroke-linecap="round"/><path d="M${x1} ${y1} L${x1-ux*8-uy*5} ${y1-uy*8+ux*5} L${x1-ux*8+uy*5} ${y1-uy*8-ux*5}Z" fill="${hot?'#b4225a':'#1f72c0'}"/>`; }
     labs+=`<text class="qlab ${ph.kind}" x="${q.x}" y="${q.y}" text-anchor="${q.a}">Q<tspan baseline-shift="sub" font-size="9">${sub}</tspan> ${verb}${st.nominal||!st.num?'':` <tspan font-weight="400" font-size="11.5">${fE(Math.abs(ph.Q))}</tspan>`}</text>`;
     if(schem){ // como el libro: línea de puntos desde el punto 2 (caliente) o 3 (frío) y el foco a la derecha
       const v=vpos(hot?1:2), x2=v.x+(narrow?22:34);
-      labs+=`<line x1="${v.x+6}" y1="${v.y}" x2="${x2}" y2="${v.y}" stroke="${hot?'#b4225a':'#1f72c0'}" stroke-width="1" stroke-dasharray="2 3"/><text class="qlab ${ph.kind}" x="${x2+4}" y="${v.y+4}">T<tspan baseline-shift="sub" font-size="9">${sub}</tspan>${st.num?' = '+fT(hot?m.Tc:m.Tf):''}${narrow&&st.num?'':` <tspan font-weight="400">(${hot?C().hotPlace:C().coldPlace})</tspan>`}</text>`;
+      labs+=`<line x1="${v.x+6}" y1="${v.y}" x2="${x2}" y2="${v.y}" stroke="${hot?'#b4225a':'#1f72c0'}" stroke-width="1" stroke-dasharray="2 3"/><text class="qlab ${ph.kind}" x="${x2+4}" y="${v.y+4}">T<tspan baseline-shift="sub" font-size="9">${sub}</tspan>${st.num?' = '+fT(hot?m.Tc:m.Tf):''}${narrow?'':` <tspan font-weight="400">(${hot?C().hotPlace:C().coldPlace})</tspan>`}</text>`;
     } else {
       const tl=place(hot?(m.rev?0.12:0.88):(m.rev?0.88:0.12),16);
       labs+=`<text class="qlab ${ph.kind}" x="${tl.x}" y="${tl.y}" text-anchor="${tl.a}">T<tspan baseline-shift="sub" font-size="9">${sub}</tspan> = ${fT(hot?m.Tc:m.Tf)}</text>`;
