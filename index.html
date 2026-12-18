@@ -45,6 +45,23 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 .sysbtn[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
 @media (max-width:480px){.sysbtn{padding:8px 10px}.sysbtn b{font-size:15.5px}.sysbtn span{font-size:11.5px}}
 .sysdesc{margin:0;color:var(--ink-2);max-width:110ch;font-size:14px}
+.ctrlbar{display:flex;flex-direction:column;gap:12px}
+.cb-row{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
+.machs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;flex:1 1 560px}
+@media (max-width:620px){.machs{grid-template-columns:minmax(0,1fr)}}
+.seasons{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.seasons[hidden]{display:none}
+.switch{display:flex;align-items:center;gap:10px;cursor:pointer;user-select:none;padding:6px 4px}
+.switch input{position:absolute;opacity:0;width:1px;height:1px}
+.switch .sl{width:46px;height:26px;border-radius:13px;background:#c5ced6;position:relative;flex:none;transition:background .15s}
+.switch .sl::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}
+.switch input:checked+.sl{background:var(--accent)}
+.switch input:checked+.sl::after{transform:translateX(20px)}
+.switch input:focus-visible+.sl{outline:2px solid var(--accent);outline-offset:2px}
+.swt{display:flex;flex-direction:column;line-height:1.2}
+.swt b{font:600 15px var(--f-body)} .swt small{font-size:12px;color:var(--muted)}
+.simple .num-only{display:none!important}
+@media (prefers-reduced-motion:reduce){.switch .sl,.switch .sl::after{transition:none}}
 .panel{background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:14px;min-width:0}
 .h2{font:700 20px var(--f-display);margin:0;letter-spacing:.005em}
 .h3{font:600 12px var(--f-display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0}
@@ -241,24 +258,31 @@ tr.on td{background:var(--accent-soft)}
   <header>
     <div class="eyebrow">Tecnología e Ingeniería · 2.º Bachillerato · Máquinas térmicas</div>
     <h1>Máquinas térmicas y ciclo de Carnot</h1>
-    <p class="lede">Rellena los datos que conozcas (como en un problema) y el simulador calcula el resto: dibuja el ciclo de Carnot en el diagrama p‑V, mueve el pistón fase a fase, muestra el flujo de energía de la máquina y desarrolla los cálculos hasta el rendimiento ideal.</p>
+    <p class="lede">Elige la máquina y mira cómo funciona: el ciclo de Carnot en el diagrama p‑V, el pistón fase a fase y el flujo de energía entre los focos. Activa el <b>modo números</b> para meter los datos de un problema y ver todos los cálculos hasta el rendimiento ideal.</p>
     <div class="tabs" role="tablist"><button role="tab" aria-selected="true" id="tab-sim">Simulador del ciclo</button></div>
   </header>
 
   <section class="view" role="tabpanel" aria-labelledby="tab-sim">
-    <div class="sysbar" id="sysbar"></div>
-    <p class="sysdesc" id="sysdesc"></p>
+    <section class="panel ctrlbar" aria-label="Tipo de máquina y modo">
+      <div class="cb-row">
+        <div class="machs" id="machSel" role="group" aria-label="Tipo de máquina">
+          <button class="sysbtn" data-m="motor"><b>Motor térmico</b><span>Convierte calor en trabajo</span></button>
+          <button class="sysbtn" data-m="frigo"><b>Máquina frigorífica</b><span>Gasta trabajo para sacar calor del frío</span></button>
+          <button class="sysbtn" data-m="bomba"><b>Bomba de calor</b><span>Calefacción o aire acondicionado</span></button>
+        </div>
+        <label class="switch" for="numIn"><input type="checkbox" id="numIn" role="switch"><span class="sl" aria-hidden="true"></span><span class="swt"><b>Modo números</b><small>Datos y cálculos paso a paso</small></span></label>
+      </div>
+      <div class="seasons" id="seasonRow" hidden><span class="h3">Caso</span>
+        <div class="seg" id="seasonSeg" role="group" aria-label="Caso de la bomba de calor"><button data-s="inv">Invierno · calefacción</button><button data-s="ver">Verano · aire acondicionado</button></div>
+      </div>
+      <p class="sysdesc" id="sysdesc"></p>
+    </section>
 
     <!-- DATOS -->
-    <section class="panel" aria-labelledby="dataH">
+    <section class="panel num-only" aria-labelledby="dataH">
       <div class="dhead">
         <div class="left">
           <h2 class="h2" id="dataH">Datos del problema</h2>
-          <div class="seg" id="modeSeg" role="group" aria-label="Tipo de máquina">
-            <button data-mode="motor">Motor térmico</button>
-            <button data-mode="frigo">Máquina frigorífica</button>
-            <button data-mode="bomba">Bomba de calor</button>
-          </div>
         </div>
         <div class="lg"><span><i class="sw" style="border-color:#b4225a;background:rgba(180,34,90,.09)"></i>Foco caliente</span><span><i class="sw" style="border-color:#1f72c0;background:rgba(31,114,192,.10)"></i>Foco frío</span><span><i class="sw" style="border-color:#0d8577;background:rgba(13,133,119,.10)"></i>Trabajo y potencia</span><span><i class="sw" style="border-width:2px;border-color:#465361;background:rgba(43,58,72,.07)"></i>Tu dato</span><span><i class="sw" style="border-style:dashed;border-color:#465361"></i>Calculado</span></div>
       </div>
@@ -285,7 +309,7 @@ tr.on td{background:var(--accent-soft)}
           <button class="btn primary" id="playBtn">Animar ciclo</button>
           <button class="btn" id="resetBtn">Volver al punto 1</button>
           <label class="sel" for="speed"><span>Velocidad</span><select id="speed"><option value="4">Lenta</option><option value="2.2" selected>Normal</option><option value="1">Rápida</option></select></label>
-          <label class="sel" for="viewSel"><span>Vista</span><select id="viewSel"><option value="schem">Ajustada (como el libro)</option><option value="fit">Real, ajustada al ciclo</option><option value="origin">Real, ejes desde 0</option><option value="log">Real, logarítmica</option></select></label>
+          <label class="sel num-only" for="viewSel"><span>Vista</span><select id="viewSel"><option value="schem">Ajustada (como el libro)</option><option value="fit">Real, ajustada al ciclo</option><option value="origin">Real, ejes desde 0</option><option value="log">Real, logarítmica</option></select></label>
           <label class="chk"><input type="checkbox" id="magnetIn" checked> Imán en los puntos 1‑4</label>
         </div>
         <div class="legend-inline" id="plotLegend"></div>
@@ -294,7 +318,7 @@ tr.on td{background:var(--accent-soft)}
       </section>
 
       <section class="panel phase">
-        <div class="coord" id="coord"><div><span>p</span><b id="cP">—</b></div><div><span>V</span><b id="cV">—</b></div><div><span>T</span><b id="cT">—</b></div></div>
+        <div class="coord num-only" id="coord"><div><span>p</span><b id="cP">—</b></div><div><span>V</span><b id="cV">—</b></div><div><span>T</span><b id="cT">—</b></div></div>
         <div class="ptabs" id="ptabs" role="group" aria-label="Fases del ciclo"></div>
         <div class="prog"><i id="prog"></i></div>
         <div class="stack" id="phStack" aria-live="polite"></div>
@@ -312,7 +336,7 @@ tr.on td{background:var(--accent-soft)}
     </div>
 
     <!-- CÁLCULOS -->
-    <section class="panel">
+    <section class="panel num-only">
       <h2 class="h2">Cálculos paso a paso</h2>
       <div class="calcgrid">
         <div class="steps" id="calcSteps"></div>
@@ -325,7 +349,7 @@ tr.on td{background:var(--accent-soft)}
       <p class="note">Criterio de signos del libro: Q &gt; 0 si el gas absorbe calor; W &gt; 0 si el gas realiza trabajo sobre el exterior. En un ciclo ΔU = 0, así que el calor neto es igual al trabajo neto.</p>
     </section>
 
-    <div class="lower">
+    <div class="lower num-only">
       <section class="panel"><h2 class="h2">Ejemplos reales</h2><div class="alloys" id="exList"></div><div class="detail" id="exDetail"></div></section>
       <section class="panel"><h2 class="h2">Claves para no fallar</h2>
         <ol class="keys">
@@ -430,36 +454,45 @@ function solve(u,mode){
 
 /* ---------- casos ---------- */
 const S=(o)=>Object.assign({Tc:null,Tf:null,eta:null,Qc:null,W:null,Qf:null,f:null,P:null},o);
-const CASES=[
-  {id:'libro',t:'Ejemplo del libro',s:'600 K · η = 40 % · 600 J',set:{mode:'motor',tu:'K',eu:1,fu:1,pu:1000,u:S({Tc:600,eta:0.4,Qc:600,f:100})},
-   d:'Ejemplo resuelto del libro: un motor de Carnot absorbe 600 J por ciclo de un foco a 600 K con un rendimiento del 40 % y hace 100 ciclos por segundo. Se piden Q<sub>f</sub>, T<sub>f</sub> y la potencia. Solución del libro: T<sub>f</sub> = 360 K, Q<sub>f</sub> = 360 J, P = 24.000 W.'},
-  {id:'ej7',t:'Ejercicio 7',s:'280 K · 1.000 kJ/min · 40 kW',set:{mode:'motor',tu:'K',eu:1000,fu:60,pu:1000,u:S({Tf:280,Qf:1e6,f:1/60,P:40000})},
-   d:'Ejercicio 7 del libro: motor reversible entre un foco a T y otro a 280 K; cede 1.000 kJ/min al foco frío y da 40 kW. Se toma «1 ciclo = 1 minuto» para trabajar por ciclo. Solución del libro: T<sub>c</sub> = 952 K.'},
-  {id:'ej8',t:'Ejercicio 8',s:'510 °C / 170 °C · 7.000 kcal',set:{mode:'motor',tu:'C',eu:4184,fu:1,pu:1000,u:S({Tc:510+K0,Tf:170+K0,Qc:7000*4184})},
-   d:'Ejercicio 8 del libro: motor reversible entre 510 °C y 170 °C al que se aportan 7.000 kcal. Soluciones del libro: η = 0,43; W = 3.038 kcal; Q<sub>f</sub> = 3.962 kcal (el libro redondea η a 0,434 antes de multiplicar; con más decimales W = 3.039 kcal).'},
-  {id:'frigo',t:'Frigorífico doméstico',s:'−25 °C / 40 °C · 500 J',set:{mode:'frigo',tu:'C',eu:1,fu:1,pu:1,u:S({Tc:40+K0,Tf:-25+K0,Qf:500})},
-   d:'Frigorífico ideal que extrae 500 J por ciclo en el evaporador (≈ −25 °C) y los cede en el condensador trasero (≈ 40 °C). Temperaturas aproximadas del refrigerante, no del aire de la nevera.'},
-  {id:'bomba',t:'Bomba de calor',s:'Aerotermia · 7 °C / 35 °C',set:{mode:'bomba',tu:'C',eu:1,fu:1,pu:1,u:S({Tc:35+K0,Tf:7+K0,Qc:1000})},
-   d:'Bomba de calor aire‑agua en las condiciones de ensayo A7/W35 (aire exterior a 7 °C, agua de calefacción a 35 °C): entrega 1.000 J por ciclo a la casa.'}
-];
 const EXAMPLES=[
-  {id:'central',t:'Central térmica supercrítica',s:'600 °C / ≈ 30 °C',set:{mode:'motor',tu:'C',eu:1,fu:1,pu:1,u:S({Tc:600+K0,Tf:30+K0,Qc:1000})},
+  {id:'central',t:'Central térmica supercrítica',s:'600 °C / ≈ 30 °C',set:{machine:'motor',tu:'C',eu:1,fu:1,pu:1,u:S({Tc:600+K0,Tf:30+K0,Qc:1000})},
    body:m=>`<p>Bloque 8 de la central de carbón RDK de Karlsruhe (Alemania), 912 MW: vapor vivo a 600 °C y 275 bar, recalentado a 620 °C. Rendimiento neto real: <b>47,5 %</b>.</p><p>Límite de Carnot entre 600 °C y un condensador a ≈ 30 °C (valor típico, aproximado): <b class="mono">${fmt(100*m.eta,1)} %</b>. La diferencia viene de que el calor no entra todo a la temperatura máxima, de las pérdidas de turbina y caldera y del consumo propio de la central.</p>`,
    src:'<a href="https://power-technology.com/features/featurelean-and-clean-why-modern-coal-fired-power-plants-are-better-by-design-4892873">Power Technology</a> · <a href="https://www.igi-global.com/chapter/energy-conversion-using-the-supercritical-steam-cycle/180280">IGI Global</a>'},
-  {id:'bomba',t:'Bomba de calor aerotermia',s:'7 °C / 35 °C (A7/W35)',set:CASES[4].set,
+  {id:'bomba',t:'Bomba de calor aerotermia',s:'7 °C / 35 °C (A7/W35)',set:{machine:'bomba',season:'inv',tu:'C',eu:1,fu:1,pu:1,u:S({Tc:35+K0,Tf:7+K0,Qc:1000})},
    body:m=>`<p>Bomba de calor aire‑agua Bosch Compress 5800i AW: <b>COP = 4,8</b> en ensayo A7/W35 (norma EN 14511).</p><p>COP de Carnot entre 7 °C y 35 °C: <b class="mono">${fmt(m.copB,1)}</b>. La real queda muy por debajo, en parte porque el refrigerante tiene que evaporarse por debajo de 7 °C y condensar por encima de 35 °C para que el calor fluya, y en parte por las pérdidas del compresor.</p>`,
    src:'<a href="https://www.bosch-homecomfort.com/es/es/ocs/compress-5800i-aw-20928637-p/">Bosch Home Comfort, ficha técnica</a>'},
-  {id:'frigo',t:'Frigorífico doméstico',s:'−25 °C / 40 °C',set:CASES[3].set,
+  {id:'frigo',t:'Frigorífico doméstico',s:'−25 °C / 40 °C',set:{machine:'frigo',tu:'C',eu:1,fu:1,pu:1,u:S({Tc:40+K0,Tf:-25+K0,Qf:500})},
    body:m=>`<p>El refrigerante se evapora a unos −20 °C a −30 °C dentro del congelador y condensa en el serpentín trasero, típicamente entre 25 °C y 45 °C. Con −25 °C y 40 °C (valores aproximados):</p><p>COP frigorífico de Carnot: <b class="mono">${fmt(m.copF,2)}</b>. Cuanto más caliente está la cocina, mayor es T<sub>c</sub> − T<sub>f</sub> y peor el COP: por eso no conviene poner el frigorífico junto al horno.</p>`,
    src:'Temperaturas de evaporación y condensación: datos de servicio de fabricantes y rangos típicos de condensación (25–45 °C); valores orientativos.'}
 ];
 
 /* ---------- estado ---------- */
-const st={mode:'motor',tu:'K',eu:1,fu:1,pu:1000,u:S({}),g:1.4,r:2.5,p1:1000,
+const st={machine:'motor',season:'inv',num:false,mode:'motor',tu:'K',eu:1,fu:1,pu:1000,u:S({}),g:1.4,r:2.5,p1:1000,
   s:0.3,gen:0,playing:false,started:false,last:0,speed:2.2,magnet:true,view:'schem',snapped:false,
   caseId:'libro',exId:'central',sol:null,m:null,nominal:false,samples:[],lastPhase:-1};
 const EUN={1:'J',1000:'kJ',4184:'kcal'};
 const MODE_TXT={motor:'motor térmico',frigo:'máquina frigorífica',bomba:'bomba de calor'};
+// Contexto: máquina elegida y, en la bomba de calor, el caso (invierno / verano).
+// En verano la bomba de calor funciona como una frigorífica: el foco frío es la casa y lo útil es Qf.
+function ctxKey(){ return st.machine==='bomba' ? (st.season==='ver'?'ver':'inv') : st.machine; }
+const CTX={
+  motor:{title:'motor térmico', hot:'foco caliente', cold:'foco frío', hotPlace:'caldera o combustión', coldPlace:'ambiente o condensador',
+    desc:'<b>Motor térmico:</b> toma el calor Q<sub>c</sub> del foco caliente, convierte una parte en trabajo W y cede el resto, Q<sub>f</sub>, al foco frío (Q<sub>c</sub> = W + Q<sub>f</sub>). Ejemplos: el motor de un coche o una central térmica.'},
+  frigo:{title:'máquina frigorífica', hot:'foco caliente', cold:'foco frío', hotPlace:'la cocina', coldPlace:'interior del frigorífico',
+    desc:'<b>Máquina frigorífica:</b> gastando el trabajo W del compresor, saca el calor Q<sub>f</sub> del interior del frigorífico y lo expulsa a la cocina junto con W (Q<sub>c</sub> = Q<sub>f</sub> + W). Lo útil es el frío: Q<sub>f</sub>.'},
+  inv:{title:'bomba de calor en invierno', hot:'foco caliente', cold:'foco frío', hotPlace:'interior de la casa', coldPlace:'aire de la calle',
+    desc:'<b>Bomba de calor en invierno (calefacción):</b> saca el calor Q<sub>f</sub> del aire de la calle, aunque esté frío, y lo entrega dentro de casa junto con el trabajo W (Q<sub>c</sub> = Q<sub>f</sub> + W). Lo útil es Q<sub>c</sub>: llega a casa más calor que la energía eléctrica gastada.'},
+  ver:{title:'bomba de calor en verano', hot:'foco caliente', cold:'foco frío', hotPlace:'la calle', coldPlace:'interior de la casa',
+    desc:'<b>Bomba de calor en verano (aire acondicionado):</b> el ciclo se invierte respecto al invierno: ahora el foco frío es la casa. Saca el calor Q<sub>f</sub> del interior y lo expulsa a la calle junto con el trabajo W (Q<sub>c</sub> = Q<sub>f</sub> + W). Lo útil es Q<sub>f</sub>, igual que en un frigorífico.'}
+};
+const C=()=>CTX[ctxKey()];
+// Datos de partida de cada máquina (se cargan al elegirla)
+const DEFAULTS={
+  motor:{tu:'K',eu:1,fu:1,pu:1000,u:{Tc:600,Tf:300,Qc:1000}},
+  frigo:{tu:'C',eu:1,fu:1,pu:1,u:{Tc:30+K0,Tf:-18+K0,Qf:500}},
+  inv:{tu:'C',eu:1,fu:1,pu:1,u:{Tc:35+K0,Tf:5+K0,Qc:1000}},
+  ver:{tu:'C',eu:1,fu:1,pu:1,u:{Tc:35+K0,Tf:20+K0,Qf:1000}}
+};
 
 /* ---------- campos de datos ---------- */
 const FIELDS=[
@@ -472,7 +505,7 @@ const FIELDS=[
   {k:'f',g:3,b:'f',s:'Ciclos por unidad de tiempo'},
   {k:'P',g:3,b:'P',s:'Potencia'}
 ];
-function effLabel(){ return st.mode==='motor'?{b:'η',s:'Rendimiento ideal',u:'%'}:st.mode==='frigo'?{b:'COP<sub>frig</sub>',s:'Eficiencia frigorífica',u:''}:{b:'COP<sub>bomba</sub>',s:'Eficiencia de la bomba',u:''}; }
+function effLabel(){ const k=ctxKey(); return k==='motor'?{b:'η',s:'Rendimiento ideal',u:'%'}:k==='frigo'?{b:'COP<sub>frig</sub>',s:'Eficiencia frigorífica',u:''}:k==='ver'?{b:'COP<sub>frig</sub>',s:'Eficiencia en refrigeración (verano)',u:''}:{b:'COP<sub>bomba</sub>',s:'Eficiencia en calefacción (invierno)',u:''}; }
 function toDisp(k,v){ if(v==null) return null;
   if(k==='Tc'||k==='Tf') return st.tu==='K'?v:v-K0;
   if(k==='eta') return st.mode==='motor'?100*v:st.mode==='frigo'?(1-v)/v:1/v;
@@ -510,6 +543,7 @@ function buildFields(){
 function renderFields(){
   const sol=st.sol, el=effLabel();
   $('#fb-eta').innerHTML=el.b; $('#fs-eta').textContent=el.s;
+  $('#fs-Tc').textContent='Foco caliente · '+C().hotPlace; $('#fs-Tf').textContent='Foco frío · '+C().coldPlace;
   $('#fs-Qc').textContent= st.mode==='motor'?'Calor absorbido del foco caliente':'Calor cedido al foco caliente';
   $('#fs-Qf').textContent= st.mode==='motor'?'Calor cedido al foco frío':'Calor extraído del foco frío';
   $('#fs-W').textContent= st.mode==='motor'?'Trabajo útil que da':'Trabajo que consume';
@@ -596,32 +630,36 @@ const nameOf=k=>k==='eta'?effName():NAMES[k];
 /* ---------- textos de fases ---------- */
 function phaseText(m,i){
   const ph=m.phases[i], a=ph.a+1, b=ph.b+1, isHot=ph.kind==='hot', TN=isHot?Tc_:Tf_;
+  const tK=K=> st.num ? fT(K) : (K===m.Tc?'T<sub>c</sub>':'T<sub>f</sub>');
+  let eqSym;
   const short= ph.type==='iso'?'isoterma':'adiabática';
   const name= ph.type==='iso' ? (ph.exp?'Expansión isotérmica':'Compresión isotérmica') : (ph.exp?'Expansión adiabática':'Compresión adiabática');
   let what,real,eq,chip;
   const Qs=sb('Q',a+''+b), Ws=sb('W',a+''+b), Us=mi('Δ')+sb('U',a+''+b);
   if(ph.type==='iso'){
-    chip=`T = ${isHot?'T<sub>c</sub>':'T<sub>f</sub>'} = ${fT(ph.Ta)} constante`;
+    chip= st.num ? `T = ${isHot?'T<sub>c</sub>':'T<sub>f</sub>'} = ${fT(ph.Ta)} constante` : `T constante = ${isHot?'T<sub>c</sub> (foco caliente)':'T<sub>f</sub> (foco frío)'}`;
+    eqSym=MB(Qs,EQ,Ws,EQ,mi('n'),mi('R'),TN,mi('ln'),fr(V_(b),V_(a)))+MB(Us,EQ,mn('0'));
     eq=MB(Qs,EQ,Ws,EQ,mi('n'),mi('R'),TN,mi('ln'),fr(V_(b),V_(a)))+MB(EQ,mn(fnum(m.n,4)),DOT,mn('8,314'),DOT,nK(ph.Ta),DOT,mi('ln'),pr(mn(fnum(m.V[ph.b]/m.V[ph.a],3))))+MB(EQ,nE(ph.Q))+MB(Us,EQ,mn('0'));
     if(ph.exp){
       what=`<p>El cilindro está en contacto con el <b>${isHot?'foco caliente':'foco frío'}</b>. El gas absorbe el calor ${isHot?'Q<sub>c</sub>':'Q<sub>f</sub>'} y se expande empujando el pistón.</p><p>Como la temperatura no cambia, la energía interna tampoco (ΔU = 0): <b>todo el calor que entra sale como trabajo</b>. La presión baja porque el volumen aumenta (p·V = cte).</p>`;
-      real= isHot? 'En una máquina real: el vapor recibiendo calor en la caldera.' : (m.mode==='frigo'?'En un frigorífico real es el <b>evaporador</b>: el refrigerante hierve a baja temperatura y roba calor del interior.':'En una bomba de calor real es el <b>evaporador</b> de la unidad exterior: el refrigerante, más frío que el aire de la calle, le quita calor.');
+      real= isHot? 'En una máquina real: el vapor recibiendo calor en la caldera.' : (ctxKey()==='ver'?'En el aire acondicionado es el <b>evaporador</b> de la unidad interior: el refrigerante, más frío que la habitación, le roba calor (efecto útil).':m.mode==='frigo'?'En un frigorífico real es el <b>evaporador</b>: el refrigerante hierve a baja temperatura y roba calor del interior.':'En una bomba de calor real es el <b>evaporador</b> de la unidad exterior: el refrigerante, más frío que el aire de la calle, le quita calor.');
     } else {
       what=`<p>El cilindro está en contacto con el <b>${isHot?'foco caliente':'foco frío'}</b> y el exterior empuja el pistón: el gas se comprime.</p><p>El trabajo recibido no puede quedarse como energía interna porque T no cambia, así que <b>sale como calor ${isHot?'Q<sub>c</sub>':'Q<sub>f</sub>'} hacia el foco</b>. Por eso Q y W son negativos.</p>`;
-      real= isHot? (m.mode==='bomba'?'En una bomba de calor real es el <b>condensador</b>: el refrigerante caliente cede su calor al agua de la calefacción (efecto útil).':'En un frigorífico real es el <b>condensador</b> (la rejilla trasera): cede a la cocina el calor sacado del interior más el trabajo del compresor.') : 'En una máquina real: el condensador de una central o los gases de escape de un motor.';
+      real= isHot? (ctxKey()==='ver'?'En el aire acondicionado es el <b>condensador</b> de la unidad exterior: expulsa a la calle el calor sacado de la casa más el trabajo del compresor.':m.mode==='bomba'?'En una bomba de calor real es el <b>condensador</b>: el refrigerante caliente cede su calor al agua de la calefacción (efecto útil).':'En un frigorífico real es el <b>condensador</b> (la rejilla trasera): cede a la cocina el calor sacado del interior más el trabajo del compresor.') : 'En una máquina real: el condensador de una central o los gases de escape de un motor.';
     }
   } else {
     chip='Q = 0 · cilindro aislado';
+    eqSym=MB(Qs,EQ,mn('0'),mo('\u2003⇒\u2003'),Ws,EQ,MI,Us);
     eq=MB(Qs,EQ,mn('0'),mo('\u2003⇒\u2003'),Ws,EQ,MI,Us)+MB(Ws,EQ,fr(mi('n')+mi('R'),mi('γ')+MI+mn('1')),pr(sb('T',a+'')+MI+sb('T',b+'')))+MB(EQ,fr(mn(fnum(m.nR,4)),mn(fnum(m.g-1,3))),DOT,pr(mn(ftrim(ph.Ta,2))+MI+mn(ftrim(ph.Tb,2))))+MB(EQ,nE(ph.W));
     if(ph.exp){
-      what=`<p>El cilindro se aísla: <b>no entra ni sale calor</b>. El gas sigue expandiéndose y el trabajo que hace sale de su propia energía interna.</p><p>Por eso <b>se enfría de ${fT(ph.Ta)} a ${fT(ph.Tb)}</b>. La curva es más inclinada que la isoterma (p·V<sup>γ</sup> = cte).</p>`;
-      real= m.rev? 'En la máquina frigorífica real esta fase la hace la <b>válvula de expansión</b>: el refrigerante pierde presión y temperatura de golpe.' : 'En un motor real: la expansión de los gases en la turbina o en el cilindro tras la combustión.';
+      what=`<p>El cilindro se aísla: <b>no entra ni sale calor</b>. El gas sigue expandiéndose y el trabajo que hace sale de su propia energía interna.</p><p>Por eso <b>se enfría de ${tK(ph.Ta)} a ${tK(ph.Tb)}</b>. La curva es más inclinada que la isoterma (p·V<sup>γ</sup> = cte).</p>`;
+      real= m.rev? 'En la máquina real esta fase la hace la <b>válvula de expansión</b>: el refrigerante pierde presión y temperatura de golpe.' : 'En un motor real: la expansión de los gases en la turbina o en el cilindro tras la combustión.';
     } else {
-      what=`<p>El cilindro sigue aislado y <b>el exterior comprime el gas</b> sin intercambio de calor.</p><p>Todo el trabajo recibido aumenta la energía interna, así que <b>se calienta de ${fT(ph.Ta)} a ${fT(ph.Tb)}</b> y el ciclo ${m.rev?'llega a la temperatura del foco caliente':'vuelve al punto 1'}.</p>`;
+      what=`<p>El cilindro sigue aislado y <b>el exterior comprime el gas</b> sin intercambio de calor.</p><p>Todo el trabajo recibido aumenta la energía interna, así que <b>se calienta de ${tK(ph.Ta)} a ${tK(ph.Tb)}</b> y el ciclo ${m.rev?'llega a la temperatura del foco caliente':'vuelve al punto 1'}.</p>`;
       real= m.rev? 'En la máquina real es el <b>compresor</b>, el único elemento que consume energía eléctrica: es el W que pagas.' : 'En un motor real: la compresión de la mezcla o del agua de alimentación antes de recibir calor.';
     }
   }
-  return {name,short,what,real,eq,chip,a,b};
+  return {name,short,what,real,eq,eqSym,chip,a,b};
 }
 
 /* ---------- recalcular ---------- */
@@ -647,10 +685,20 @@ function recompute(){
   if(!st.m.ok&&st.playing) stopAnim();
   st.lastPhase=-1; renderAll(); updBtn();
 }
-function loadSet(set){ stopAnim(); st.mode=set.mode; st.tu=set.tu; st.eu=set.eu; st.fu=set.fu; st.pu=set.pu; st.u={...set.u}; st.s=0.3; st.started=false; updBtn(); syncMode(); recompute(); }
-function syncMode(){ $$('#modeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===st.mode)); }
+function loadSet(set){ stopAnim(); if(set.machine){ st.machine=set.machine; st.season=set.season||'inv'; } st.mode= st.machine==='bomba'&&st.season==='ver'?'frigo':st.machine; st.tu=set.tu; st.eu=set.eu; st.fu=set.fu; st.pu=set.pu; st.u={...set.u}; st.s=0.3; st.started=false; updBtn(); syncMode(); recompute(); }
+function syncMode(){
+  st.mode= st.machine==='bomba'&&st.season==='ver' ? 'frigo' : st.machine;
+  $$('#machSel button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===st.machine));
+  $('#seasonRow').hidden= st.machine!=='bomba';
+  $$('#seasonSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===st.season));
+  $('#sysdesc').innerHTML=C().desc;
+}
+function pickContext(){ const d=DEFAULTS[ctxKey()]; loadSet({tu:d.tu,eu:d.eu,fu:d.fu,pu:d.pu,u:S(d.u)}); }
+function applyNum(){ document.body.classList.toggle('simple',!st.num); $('#numIn').checked=st.num; }
 
-$$('#modeSeg button').forEach(b=>b.addEventListener('click',()=>{ st.mode=b.dataset.mode; st.caseId=null; renderCases(); syncMode(); recompute(); }));
+$$('#machSel button').forEach(b=>b.addEventListener('click',()=>{ if(st.machine===b.dataset.m) return; st.machine=b.dataset.m; pickContext(); }));
+$$('#seasonSeg button').forEach(b=>b.addEventListener('click',()=>{ if(st.season===b.dataset.s) return; st.season=b.dataset.s; pickContext(); }));
+$('#numIn').addEventListener('change',e=>{ st.num=e.target.checked; applyNum(); st.lastPhase=-1; renderAll(); });
 $('#clearBtn').addEventListener('click',()=>{ stopAnim(); st.u=S({}); st.caseId=null; renderCases(); recompute(); $('#in-Tc').focus(); });
 $('#gas').addEventListener('change',e=>{st.g=+e.target.value; recompute();});
 $('#rR').addEventListener('input',e=>{st.r=+e.target.value; recompute();});
@@ -707,7 +755,7 @@ function drawPlot(){
   s.setAttribute('viewBox',`0 0 ${W} ${H}`);
   const m=st.m;
   if(!m||!m.ok){ s.innerHTML=`<text class="placeholder" x="${W/2}" y="${H/2}" text-anchor="middle">Introduce T<tspan baseline-shift="sub" font-size="9">c</tspan> y T<tspan baseline-shift="sub" font-size="9">f</tspan> (o lo necesario para calcularlas)</text>`; st.samples=[]; PX=null; return; }
-  const schem=st.view==='schem', narrow=W<520, M={l:narrow?58:66,r:narrow?14:24,t:14,b:60};
+  const view=st.num?st.view:'schem', schem=view==='schem', narrow=W<520, M={l:narrow?58:66,r:narrow?14:24,t:14,b:60};
   if(schem){ M.l=narrow?28:34; }
   let iw=W-M.l-M.r; const ih=H-M.t-M.b;
   const maxR=narrow?1.2:(schem?1.35:1.5); if(iw>maxR*ih){ const extra=iw-maxR*ih; iw=maxR*ih; M.l+=extra/2; }
@@ -729,12 +777,12 @@ function drawPlot(){
     const Vmax=Math.max(...m.V), Vmin=Math.min(...m.V), pmax=Math.max(...m.P), pmin=Math.min(...m.P);
     const Vu=Vmax<1?{f:1e3,n:'L'}:{f:1,n:'m³'}, pu=pmax<1e6?{f:1e-3,n:'kPa'}:{f:1e-6,n:'MPa'};
     let X,Y,xT,yT,xs,ys,Vlo,Vhi,phi,plo;
-    if(st.view==='log'){
+    if(view==='log'){
       Vlo=Vmin/1.3; Vhi=Vmax*1.3; plo=pmin/1.3; phi=pmax*1.3;
       X=v=>M.l+(Math.log(v/Vlo))/Math.log(Vhi/Vlo)*iw; Y=p=>M.t+ih-(Math.log(p/plo))/Math.log(phi/plo)*ih;
       xT=logTicks(Vlo*Vu.f,Vhi*Vu.f); yT=logTicks(plo*pu.f,phi*pu.f); xs=ys=null;
     } else {
-      if(st.view==='origin'){ Vlo=0; Vhi=Vmax*1.1; plo=0; phi=pmax*1.12; }
+      if(view==='origin'){ Vlo=0; Vhi=Vmax*1.1; plo=0; phi=pmax*1.12; }
       else { const dv=Vmax-Vmin, dp=pmax-pmin; Vlo=Math.max(0,Vmin-0.13*dv); Vhi=Vmax+0.13*dv; plo=Math.max(0,pmin-0.13*dp); phi=pmax+0.13*dp; }
       X=v=>M.l+(v-Vlo)/(Vhi-Vlo)*iw; Y=p=>M.t+ih-(p-plo)/(phi-plo)*ih;
       const a=linTicks(Vlo*Vu.f,Vhi*Vu.f,narrow?4:6), b=linTicks(plo*pu.f,phi*pu.f,narrow?5:6); xT=a.v; xs=a.step; yT=b.v; ys=b.step;
@@ -776,17 +824,17 @@ function drawPlot(){
   m.phases.forEach((ph,i)=>{ if(ph.type!=='iso') return; const hot=ph.kind==='hot', sub=hot?'c':'f';
     const place=(t,off)=>{ const p=pos(i+t), A=pos(i+t-0.05), B=pos(i+t+0.05); const tx=B.x-A.x, ty=B.y-A.y, tl=Math.hypot(tx,ty)||1; let nx=-ty/tl, ny=tx/tl; if(hot? nx<0 : nx>0){nx=-nx;ny=-ny;} return {x:p.x+nx*off, y:p.y+ny*off+(ny>0?10:0), a:nx>=0?'start':'end'}; };
     const q=place(0.5,14), verb=ph.Q>0?'entra':'sale';
-    labs+=`<text class="qlab ${ph.kind}" x="${q.x}" y="${q.y}" text-anchor="${q.a}">Q<tspan baseline-shift="sub" font-size="9">${sub}</tspan> ${verb}${st.nominal?'':` <tspan font-weight="400" font-size="11.5">${fE(Math.abs(ph.Q))}</tspan>`}</text>`;
+    labs+=`<text class="qlab ${ph.kind}" x="${q.x}" y="${q.y}" text-anchor="${q.a}">Q<tspan baseline-shift="sub" font-size="9">${sub}</tspan> ${verb}${st.nominal||!st.num?'':` <tspan font-weight="400" font-size="11.5">${fE(Math.abs(ph.Q))}</tspan>`}</text>`;
     if(schem){ // como el libro: línea de puntos desde el punto 2 (caliente) o 3 (frío) y el foco a la derecha
       const v=vpos(hot?1:2), x2=v.x+(narrow?22:34);
-      labs+=`<line x1="${v.x+6}" y1="${v.y}" x2="${x2}" y2="${v.y}" stroke="${hot?'#b4225a':'#1f72c0'}" stroke-width="1" stroke-dasharray="2 3"/><text class="qlab ${ph.kind}" x="${x2+4}" y="${v.y+4}">T<tspan baseline-shift="sub" font-size="9">${sub}</tspan> = ${fT(hot?m.Tc:m.Tf)}${narrow?'':` <tspan font-weight="400">(foco ${hot?'caliente':'frío'})</tspan>`}</text>`;
+      labs+=`<line x1="${v.x+6}" y1="${v.y}" x2="${x2}" y2="${v.y}" stroke="${hot?'#b4225a':'#1f72c0'}" stroke-width="1" stroke-dasharray="2 3"/><text class="qlab ${ph.kind}" x="${x2+4}" y="${v.y+4}">T<tspan baseline-shift="sub" font-size="9">${sub}</tspan>${st.num?' = '+fT(hot?m.Tc:m.Tf):''}${narrow&&st.num?'':` <tspan font-weight="400">(${hot?C().hotPlace:C().coldPlace})</tspan>`}</text>`;
     } else {
       const tl=place(hot?(m.rev?0.12:0.88):(m.rev?0.88:0.12),16);
       labs+=`<text class="qlab ${ph.kind}" x="${tl.x}" y="${tl.y}" text-anchor="${tl.a}">T<tspan baseline-shift="sub" font-size="9">${sub}</tspan> = ${fT(hot?m.Tc:m.Tf)}</text>`;
     }
   });
   if(pxA>4500&&thick>24){
-    if(schem){ const w=narrow?28:40; labs+=`<path d="M${Cx-w/2} ${Cy-4} H${Cx+w/2-9} V${Cy-9} L${Cx+w/2+3} ${Cy} L${Cx+w/2-9} ${Cy+9} V${Cy+4} H${Cx-w/2}Z" fill="${m.rev?'#1f72c0':'#b4225a'}" opacity=".75" transform="${m.rev?`rotate(180 ${Cx} ${Cy})`:''}"/><text class="qlab w" x="${Cx}" y="${Cy+24}" text-anchor="middle">W${narrow?'':` ${m.rev?'consumido':'neto'}`}${st.nominal||narrow?'':` <tspan font-weight="400">${fE(m.W)}</tspan>`}</text>`; }
+    if(schem){ const w=narrow?28:40; labs+=`<path d="M${Cx-w/2} ${Cy-4} H${Cx+w/2-9} V${Cy-9} L${Cx+w/2+3} ${Cy} L${Cx+w/2-9} ${Cy+9} V${Cy+4} H${Cx-w/2}Z" fill="${m.rev?'#1f72c0':'#b4225a'}" opacity=".75" transform="${m.rev?`rotate(180 ${Cx} ${Cy})`:''}"/><text class="qlab w" x="${Cx}" y="${Cy+24}" text-anchor="middle">W${narrow?'':` ${m.rev?'consumido':'neto'}`}${st.nominal||narrow||!st.num?'':` <tspan font-weight="400">${fE(m.W)}</tspan>`}</text>`; }
     else labs+=`<text class="qlab w" x="${Cx}" y="${Cy+4}" text-anchor="middle">W ${m.rev?'consumido':'neto'} (área)</text>`;
   }
   // vértices
@@ -818,6 +866,7 @@ dg.addEventListener('keydown',e=>{ const map={ArrowRight:1,ArrowUp:1,ArrowLeft:-
 function drawNote(){
   const m=st.m;
   $('#plotLegend').innerHTML=m.ok?`<span><i style="border-color:var(--c-liq)"></i>Isoterma del foco caliente</span><span><i style="border-color:var(--c-sol)"></i>Isoterma del foco frío</span><span><i style="border-color:var(--c-iso)"></i>Adiabática (Q = 0)</span><span><i class="d" style="border-color:var(--c-lim)"></i>Prolongación</span>`:'';
+  if(!st.num){ $('#plotNote').innerHTML= m.ok ? `${m.rev?'Sentido antihorario: el área encerrada es el trabajo que hay que aportar.':'Sentido horario: el área encerrada es el trabajo neto que da el motor.'} Forma como la del libro: cuanto más distintas son las temperaturas de los focos, más alto es el ciclo. Activa el modo números para ver los valores.` : ''; return; }
   $('#plotNote').innerHTML= m.ok ? `Gas ideal (${st.g<1.5?'aire, γ = 1,4':'monoatómico, γ = 5/3'}), n = ${fnum(m.n,m.n<10?4:1)} mol. ${m.rev?'Sentido antihorario: el área es el trabajo que hay que aportar.':'Sentido horario: el área es el trabajo neto.'}${st.view==='schem'?' <b>Vista ajustada:</b> forma como la del libro; su alto crece con T<sub>c</sub>/T<sub>f</sub> y su ancho con V<sub>2</sub>/V<sub>1</sub>. No está a escala (sin números en los ejes); los valores de los paneles son los reales.':''}${st.view==='fit'?' Vista ajustada: los ejes no empiezan en 0 para que el ciclo se vea grande.':st.view==='log'?' En escala logarítmica las isotermas y las adiabáticas son rectas (pendientes −1 y −γ).':''}${m.Tc/m.Tf<1.25&&st.view!=='schem'?' Con focos tan próximos el ciclo es estrecho de verdad: isotermas y adiabáticas casi coinciden.':''}${st.nominal?' Escala de energía de ejemplo (Q<sub>c</sub> = 1.000 J).':''}` : '';
 }
 
@@ -825,7 +874,7 @@ function drawNote(){
 function drawPhase(){
   const m=st.m;
   if(!m.ok){ ['cP','cV','cT'].forEach(id=>$('#'+id).textContent='—'); $('#ptabs').innerHTML=''; $('#phStack').innerHTML='<div class="pv on"><h3 class="ph-t">Completa los datos</h3><p>Introduce al menos las temperaturas de los focos (o los datos que permitan calcularlas).</p></div>'; $('#psStack').innerHTML=''; $('#realStack').innerHTML=''; $('#ps').innerHTML=''; return; }
-  const cur=stateAt(m,st.s).i, dd=dE(m.Qc/EU.f), fx=v=>st.nominal?'':fE(v,dd);
+  const cur=stateAt(m,st.s).i, dd=dE(m.Qc/EU.f), fx=v=>st.nominal||!st.num?'':fE(v,dd);
   $('#ptabs').innerHTML=m.phases.map((p,j)=>{const tj=phaseText(m,j); return `<button data-i="${j}" aria-pressed="${j===cur}"><b>${tj.a}→${tj.b}</b><small>${tj.short}</small></button>`;}).join('');
   $$('#ptabs button').forEach(b=>b.addEventListener('click',()=>{ stopAnim(); st.started=true; updBtn(); st.s=+b.dataset.i+0.3; st.snapped=false; renderPoint(); }));
   let main='', pis='', real='';
@@ -834,7 +883,7 @@ function drawPhase(){
     const signs= ph.type==='iso'
       ? `<dt>Q</dt><dd>${ph.Q>0?'entra (Q > 0)':'sale (Q < 0)'}: es ${Qn}</dd><dd class="v">${fx(ph.Q)}</dd><dt>W</dt><dd>${ph.W>0?'lo hace el gas (W > 0)':'lo recibe el gas (W < 0)'}</dd><dd class="v">${fx(ph.W)}</dd><dt>ΔU</dt><dd>0 (T constante)</dd><dd class="v">${fx(0)}</dd>`
       : `<dt>Q</dt><dd>0 (aislado)</dd><dd class="v">${fx(0)}</dd><dt>W</dt><dd>${ph.W>0?'lo hace el gas (W > 0)':'lo recibe el gas (W < 0)'}</dd><dd class="v">${fx(ph.W)}</dd><dt>ΔU</dt><dd>${ph.dU<0?'baja: el gas se enfría':'sube: el gas se calienta'}</dd><dd class="v">${fx(ph.dU)}</dd>`;
-    main+=`<div class="pv${on}" data-i="${i}"><h3 class="ph-t">Fase ${t.a} → ${t.b} · ${t.name}</h3><span class="chip ${ph.kind}">${t.chip}</span>${t.what}<dl class="signs">${signs}</dl>${st.nominal?'<p class="small">Introduce un dato de energía para ver las cuentas de esta fase.</p>':`<div class="eqs">${t.eq}</div>`}</div>`;
+    main+=`<div class="pv${on}" data-i="${i}"><h3 class="ph-t">Fase ${t.a} → ${t.b} · ${t.name}</h3><span class="chip ${ph.kind}">${t.chip}</span>${t.what}<dl class="signs">${signs}</dl>${!st.num?`<div class="eqs">${t.eqSym}</div>`:st.nominal?'<p class="small">Introduce un dato de energía para ver las cuentas de esta fase.</p>':`<div class="eqs">${t.eq}</div>`}</div>`;
     const base= ph.type==='ad'?'Base rayada: cilindro aislado (sin calor).': ph.kind==='hot'?'Base roja: en contacto con el foco caliente.':'Base azul: en contacto con el foco frío.';
     pis+=`<div class="pv${on}"><p>El pistón <b>${ph.exp?'sube':'baja'}</b>: el gas ${ph.exp?'se expande y empuja (W > 0)':'se comprime (W < 0)'}. ${base} El color del gas indica su temperatura (azul = T<sub>f</sub>, rojo = T<sub>c</sub>).</p></div>`;
     real+=`<div class="pv${on}"><div class="real">${t.real}</div></div>`;
@@ -864,7 +913,7 @@ function drawPiston(){
   g+=`<line x1="${x0}" y1="${yTop}" x2="${x0}" y2="${yBase}" stroke="#2b3a48" stroke-width="3"/><line x1="${x1}" y1="${yTop}" x2="${x1}" y2="${yBase}" stroke="#2b3a48" stroke-width="3"/>`;
   g+=`<rect x="${x0+2}" y="${yP}" width="${x1-x0-4}" height="10" fill="#465361" rx="1"/><rect x="${(x0+x1)/2-3}" y="${yTop-14}" width="6" height="${yP-yTop+14}" fill="#465361"/>`;
   g+=`<rect x="${x0-6}" y="${yBase}" width="${x1-x0+12}" height="12" fill="${baseFill}" stroke="${ph.type==='ad'?'#8a96a3':'none'}"/>`;
-  g+=`<text x="${(x0+x1)/2}" y="${(yP+10+yBase)/2}" text-anchor="middle" dominant-baseline="central" font-family="IBM Plex Mono,monospace" font-size="11" fill="#17202a">${ftrim(Sx.T,0)} K</text>`;
+  g+=`<text x="${(x0+x1)/2}" y="${(yP+10+yBase)/2}" text-anchor="middle" dominant-baseline="central" font-family="IBM Plex Mono,monospace" font-size="11" fill="#17202a">${st.num?ftrim(Sx.T,0)+' K':''}</text>`;
   // flecha de movimiento del pistón (W)
   const ax=x1+14, ay=yP+5;
   g+= up ? `<path d="M${ax} ${ay+14} V${ay-8}" stroke="#0d8577" stroke-width="2.4"/><path d="M${ax-5} ${ay-6} L${ax} ${ay-15} L${ax+5} ${ay-6}Z" fill="#0d8577"/>`
@@ -889,15 +938,15 @@ function drawMachine(){
   function arrow(x1,y1,x2,y2,w,cls){ const L=Math.hypot(x2-x1,y2-y1), ux=(x2-x1)/L, uy=(y2-y1)/L, nx=-uy, ny=ux, hl=Math.min(16,L*0.45), hw=w/2+7; const bx=x2-ux*hl, by=y2-uy*hl;
     return `<path class="marr ${cls}${act===cls?'':' dim'}" d="M${x1+nx*w/2} ${y1+ny*w/2} L${bx+nx*w/2} ${by+ny*w/2} L${bx+nx*hw} ${by+ny*hw} L${x2} ${y2} L${bx-nx*hw} ${by-ny*hw} L${bx-nx*w/2} ${by-ny*w/2} L${x1-nx*w/2} ${y1-ny*w/2}Z"/>`; }
   const top=6, bot=H-6-bh, bx=Math.max(8,cx-bw/2);
-  let g=`<rect class="fbox hot" x="${bx}" y="${top}" width="${bw}" height="${bh}" rx="8"/><text class="ftxt" x="${bx+bw/2}" y="${top+16}">Foco caliente</text><text class="ftxt2" x="${bx+bw/2}" y="${top+32}">${fT(m.Tc)} · ${fTC(m.Tc)}</text>`;
-  g+=`<rect class="fbox cold" x="${bx}" y="${bot}" width="${bw}" height="${bh}" rx="8"/><text class="ftxt" x="${bx+bw/2}" y="${bot+16}">Foco frío</text><text class="ftxt2" x="${bx+bw/2}" y="${bot+32}">${fT(m.Tf)} · ${fTC(m.Tf)}</text>`;
+  let g=`<rect class="fbox hot" x="${bx}" y="${top}" width="${bw}" height="${bh}" rx="8"/><text class="ftxt" x="${bx+bw/2}" y="${top+16}">Foco caliente</text><text class="ftxt2" x="${bx+bw/2}" y="${top+32}">${st.num?fT(m.Tc)+' · '+fTC(m.Tc):C().hotPlace}</text>`;
+  g+=`<rect class="fbox cold" x="${bx}" y="${bot}" width="${bw}" height="${bh}" rx="8"/><text class="ftxt" x="${bx+bw/2}" y="${bot+16}">Foco frío</text><text class="ftxt2" x="${bx+bw/2}" y="${bot+32}">${st.num?fT(m.Tf)+' · '+fTC(m.Tf):C().coldPlace}</text>`;
   const wx2=Math.min(W-6, cx+rr+90);
   if(!m.rev) g+=arrow(cx,top+bh,cx,cy-rr-2,wid(m.Qc),'hot')+arrow(cx,cy+rr,cx,bot-2,wid(m.Qf),'cold')+arrow(cx+rr,cy,wx2,cy,wid(m.W),'w');
   else g+=arrow(cx,bot,cx,cy+rr+2,wid(m.Qf),'cold')+arrow(cx,cy-rr,cx,top+bh+2,wid(m.Qc),'hot')+arrow(wx2,cy,cx+rr+2,cy,wid(m.W),'w');
   const t=phaseText(m,Sx.i);
   g+=`<circle class="mcirc" cx="${cx}" cy="${cy}" r="${rr}"/><text class="mctxt" x="${cx}" y="${cy}">${t.a}→${t.b}</text>`;
   const qx=cx-Math.max(wid(m.Qc),wid(m.Qf))/2-16, yq1=(top+bh+cy-rr)/2, yq2=(cy+rr+bot)/2;
-  const val=v=>st.nominal?'':fE(v);
+  const val=v=>st.nominal||!st.num?'':fE(v);
   g+=`<text class="mlab" x="${qx}" y="${yq1-2}" text-anchor="end">Q<tspan baseline-shift="sub" font-size="10">c</tspan></text><text class="mval" x="${qx}" y="${yq1+15}" text-anchor="end">${val(m.Qc)}</text>`;
   g+=`<text class="mlab" x="${qx}" y="${yq2-2}" text-anchor="end">Q<tspan baseline-shift="sub" font-size="10">f</tspan></text><text class="mval" x="${qx}" y="${yq2+15}" text-anchor="end">${val(m.Qf)}</text>`;
   const wl=cx+rr+8;
@@ -906,10 +955,11 @@ function drawMachine(){
   if(m.mode==='motor') g+=`<text class="useful" x="${wl}" y="${cy+wid(m.W)/2+31}">EFECTO ÚTIL</text>`;
   else g+=`<text class="useful" x="${qx}" y="${m.mode==='frigo'?yq2-18:yq1+29}" text-anchor="end">EFECTO ÚTIL</text>`;
   s.innerHTML=g;
-  $('#machTitle').textContent= m.mode==='motor'?'Diagrama del motor térmico':m.mode==='frigo'?'Diagrama de la máquina frigorífica':'Diagrama de la bomba de calor';
+  $('#machTitle').textContent='Diagrama de la '+(ctxKey()==='motor'?'máquina · motor térmico':ctxKey()==='frigo'?'máquina frigorífica':C().title);
   const phTxt= act==='w' ? `En la fase ${t.a}→${t.b} no hay calor, solo trabajo.` : `En la fase ${t.a}→${t.b} se resalta ${act==='hot'?'Q<sub>c</sub>':'Q<sub>f</sub>'}.`;
   $('#machTxt').innerHTML= (m.mode==='motor'
     ? 'Del calor Q<sub>c</sub> que entra, solo una parte sale como trabajo W; el resto, Q<sub>f</sub>, se cede al foco frío. Por el segundo principio, Q<sub>f</sub> nunca puede ser 0. '
+    : ctxKey()==='ver' ? 'Gastando el trabajo W se saca el calor Q<sub>f</sub> de la casa (foco frío) y se expulsa Q<sub>c</sub> = Q<sub>f</sub> + W a la calle: así se enfría la casa. '
     : m.mode==='frigo' ? 'Gastando el trabajo W se saca el calor Q<sub>f</sub> del interior (foco frío) y se expulsa Q<sub>c</sub> = Q<sub>f</sub> + W a la cocina. Sin W sería imposible (enunciado de Clausius). '
     : 'Gastando el trabajo W se toma Q<sub>f</sub> del aire exterior y se entrega Q<sub>c</sub> = Q<sub>f</sub> + W a la casa: llega más calor que la energía eléctrica gastada. ');
 }
@@ -919,7 +969,7 @@ function bigHTML(m,sol){
   const v=sol.v; if(v.eta==null) return '<div class="bigr"><div class="lab">Eficiencia ideal</div><div class="val">—</div><div class="sub">Faltan datos.</div></div>';
   if(st.mode==='motor') return `<div class="bigr"><div class="lab">Rendimiento ideal (Carnot)</div><div class="val">${fmt(100*v.eta,1)} %</div><div class="sub">η = ${fnum(v.eta,4)}. Ningún motor entre estos focos puede superarlo.</div><div class="meter"><i style="width:${(100*v.eta).toFixed(1)}%"></i></div></div>`;
   const c=st.mode==='frigo'?(1-v.eta)/v.eta:1/v.eta;
-  return `<div class="bigr"><div class="lab">${st.mode==='frigo'?'Eficiencia ideal frigorífica':'Eficiencia ideal de la bomba'} (COP)</div><div class="val">${fnum(c,2)}</div><div class="sub">Equivale a un ${fmt(100*c,0)} %: por cada julio de trabajo ${st.mode==='frigo'?`se extraen ${fnum(c,2)} J del foco frío`:`se entregan ${fnum(c,2)} J al foco caliente`}. Un motor entre estos focos tendría η = ${fmt(100*v.eta,1)} %.</div></div>`;
+  return `<div class="bigr"><div class="lab">${ctxKey()==='frigo'?'Eficiencia ideal frigorífica':ctxKey()==='ver'?'Eficiencia ideal en refrigeración':'Eficiencia ideal en calefacción'} (COP)</div><div class="val">${fnum(c,2)}</div><div class="sub">Equivale a un ${fmt(100*c,0)} %: por cada julio de trabajo ${st.mode==='frigo'?`se extraen ${fnum(c,2)} J del foco frío`:`se entregan ${fnum(c,2)} J al foco caliente`}. Un motor entre estos focos tendría η = ${fmt(100*v.eta,1)} %.</div></div>`;
 }
 function drawCalc(){
   const m=st.m, sol=st.sol, v=sol.v;
@@ -956,19 +1006,14 @@ function drawCalc(){
 }
 
 /* ---------- casos y ejemplos ---------- */
-function renderCases(){
-  $('#sysbar').innerHTML=CASES.map(c=>`<button class="sysbtn" data-id="${c.id}" aria-pressed="${st.caseId===c.id}"><b>${c.t}</b><span>${c.s}</span></button>`).join('');
-  $$('#sysbar button').forEach(b=>b.addEventListener('click',()=>{const c=CASES.find(x=>x.id===b.dataset.id); st.caseId=c.id; renderCases(); loadSet(c.set);}));
-  const c=CASES.find(x=>x.id===st.caseId);
-  $('#sysdesc').innerHTML= c? c.d : `Datos propios · ${MODE_TXT[st.mode]}. Escribe en cualquier casilla; las naranjas se recalculan al momento.`;
-}
+function renderCases(){ syncMode(); }
 function renderExamples(){
   $('#exList').innerHTML=EXAMPLES.map(x=>`<button class="abtn" data-id="${x.id}" aria-pressed="${st.exId===x.id}">${x.t}<small>${x.s}</small></button>`).join('');
   $$('#exList button').forEach(b=>b.addEventListener('click',()=>{st.exId=b.dataset.id; renderExamples();}));
   const x=EXAMPLES.find(e=>e.id===st.exId), sp=x.set, u=sp.u;
-  const mm=model({mode:sp.mode,Tc:u.Tc,Tf:u.Tf,E:1000,g:1.4,r:2,p1:1e6,f:0});
+  const mm=model({mode:sp.machine==='bomba'&&sp.season==='ver'?'frigo':sp.machine,Tc:u.Tc,Tf:u.Tf,E:1000,g:1.4,r:2,p1:1e6,f:0});
   $('#exDetail').innerHTML=`<h4>${x.t}</h4>${x.body(mm)}<div><button class="btn" id="exLoad">Cargar en el simulador</button></div><p class="small">Fuente: ${x.src}</p>`;
-  $('#exLoad').addEventListener('click',()=>{ const c=CASES.find(c=>c.set===sp); st.caseId=c?c.id:null; renderCases(); loadSet(sp); $('#fgroups').scrollIntoView({behavior:'smooth',block:'start'}); });
+  $('#exLoad').addEventListener('click',()=>{ loadSet(sp); $('#fgroups').scrollIntoView({behavior:'smooth',block:'start'}); });
 }
 
 /* ---------- render ---------- */
@@ -989,7 +1034,7 @@ window.__carnot={model,stateAt,solve,st};
 buildFields();
 $('#gas').value=String(st.g); $('#rR').value=st.r; $('#pR').value=st.p1;
 const ro=new ResizeObserver(()=>{ drawPlot(); drawMachine(); }); ro.observe($('#dg')); ro.observe($('#mc'));
-renderCases(); loadSet(CASES[0].set);
+applyNum(); pickContext();
 }
 </script>
 </body>

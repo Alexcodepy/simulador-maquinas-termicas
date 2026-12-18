@@ -6,13 +6,14 @@ Simulador web interactivo para **Tecnología e Ingeniería · 2.º Bachillerato*
 
 ## Qué hace
 
-- **Datos del problema:** rellenas lo que conozcas (Tc, Tf, η o COP, Qc, W, Qf, ciclos/s, potencia) y el simulador calcula el resto. Azul = tus datos, naranja = calculado, rojo = incompatible.
-- **Motor térmico, máquina frigorífica y bomba de calor.**
+- **Elige la máquina:** motor térmico, máquina frigorífica o bomba de calor (caso de invierno, calefacción, o de verano, aire acondicionado).
+- **Dos modos:** sin números se ve solo el funcionamiento; con el **modo números** aparecen los datos y todos los cálculos.
+- **Datos del problema (modo números):** rellenas lo que conozcas (Tc, Tf, η o COP, Qc, W, Qf, ciclos/s, potencia) y el simulador calcula el resto. Azul = tus datos, naranja = calculado, rojo = incompatible.
 - **Diagrama p‑V del ciclo de Carnot** con punto arrastrable, imán en los vértices 1‑4 y animación (barra espaciadora para animar/pausar). Vista ajustada como la del libro o vistas reales a escala (lineal y logarítmica).
 - **Qué ocurre en cada fase**, con un **pistón animado** que sube y baja, signos de Q, W y ΔU, y las fórmulas con los números sustituidos.
 - **Diagrama de la máquina** (foco caliente, máquina, foco frío) con flechas proporcionales a la energía.
 - **Cálculos paso a paso** en el orden en que se resuelve tu problema, rendimiento ideal (η de Carnot o COP), tablas de estados y balance por fases.
-- Casos del libro (ejemplo resuelto, ejercicios 7 y 8) y ejemplos reales (central térmica supercrítica, bomba de calor aerotermia, frigorífico).
+- Ejemplos reales (central térmica supercrítica, bomba de calor aerotermia, frigorífico).
 
 ## Modelo
 
