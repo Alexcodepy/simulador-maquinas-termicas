@@ -763,16 +763,13 @@ let PX=null;
    Escala fija para todos los casos (así se aprecia la diferencia). No está a escala real: los valores numéricos son los del modelo. */
 function sat(x,c){ return 1-Math.exp(-x/c); }
 function dispGeom(m){
-  // Esquema para estudiar, con la disposición del diagrama del libro:
-  //   1 arriba a la izquierda, 2 a media altura a la derecha, 4 entre 1 y 2 (más abajo), 3 abajo a la derecha.
-  //   Isotermas suaves y adiabáticas empinadas, para que se distingan de un vistazo.
-  // El tamaño sí depende de los datos: el ciclo es más alto cuanto mayor es Tc/Tf (adiabáticas más largas)
-  // y más ancho cuanto mayor es la relación de volúmenes de la isoterma. No está a escala.
-  const D=0.42+0.5*sat(Math.log(m.Tc/m.Tf),0.6);     // caída de presión en la adiabática (alto del ciclo)
-  const Wd=0.55+0.3*sat(Math.log(m.r),1.0);           // avance en volumen en la isoterma (ancho del ciclo)
-  const u=[Wd,0.42*Wd], a=[0.28*D,D];
+  // Esquema «como el libro» (versión más cuadrada): paralelogramo curvo cuyo lado isotérmico crece con
+  // la relación de volúmenes y cuyo lado adiabático crece con Tc/Tf. Escala fija para que se note la diferencia.
+  const Lu=0.6+0.6*sat(Math.log(m.r),0.9), La=0.25+0.75*sat(Math.log(m.Tc/m.Tf),0.5);
+  const un=Math.hypot(1,0.45), an=Math.hypot(0.3,1), u=[1/un*Lu,0.45/un*Lu], a=[0.3/an*La,1/an*La];
   const P1=[0,0], P2=u, P4=a, P3=[u[0]+a[0],u[1]+a[1]];
-  return {V:[P1,P2,P3,P4], XM:1.25, YM:1.35};
+  const XM=1.2/un+0.3/an, YM=1.2*0.45/un+1/an;         // tamaño máximo posible (Lu = 1,2; La = 1)
+  return {V:[P1,P2,P3,P4], XM, YM};
 }
 function bez(A,B,kappa,u){ const K=[A[0],B[1]], Mx=(A[0]+B[0])/2, My=(A[1]+B[1])/2, C=[Mx+kappa*(K[0]-Mx), My+kappa*(K[1]-My)];
   const w=1-u; return [w*w*A[0]+2*w*u*C[0]+u*u*B[0], w*w*A[1]+2*w*u*C[1]+u*u*B[1]]; }
@@ -790,7 +787,7 @@ function drawPlot(){
   if(schem){
     // caja del ciclo dentro del área (deja sitio a la derecha para las etiquetas de los focos, como el libro)
     const bx=M.l+0.1*iw, bw=(narrow?0.62:0.66)*iw, by=M.t+0.06*ih, bh=0.86*ih;
-    const G=dispGeom(m), sc=Math.min(bw/G.XM, bh/G.YM), ox=bx+(bw-G.XM*sc)/2*0.4, oy=by+Math.max(0,(bh-G.V[2][1]*sc)/2)*0.8;
+    const G=dispGeom(m), sc=Math.min(bw/G.XM, bh/G.YM), ox=bx+(bw-G.XM*sc)/2*0.4, oy=by;
     const S=([x,y])=>({x:ox+x*sc, y:oy+y*sc});
     pos=sv=>{ const i=Math.min(3,Math.floor(sv)), t=sv-i; return S(geomPt(G,m.phases[i],t)); };
     vpos=i=>S(G.V[i]);
