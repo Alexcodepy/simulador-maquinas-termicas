@@ -378,7 +378,10 @@ const dE=a=>{a=Math.abs(a); return a>=100?0:a>=10?1:a>=1?2:3;};
 const fT=K=>ftrim(K,2)+' K', fTC=K=>ftrim(K-K0,2)+' °C';
 function fP(p){ return p<1e6 ? fnum(p/1e3, p<1e4?2:1)+' kPa' : fnum(p/1e6, p<1e7?3:2)+' MPa'; }
 function fV(v){ if(v<1){const L=v*1e3; return fnum(L, L<1?4:L<10?3:L<100?2:1)+' L';} return fnum(v, v<10?3:v<100?2:1)+' m³'; }
-function parseNum(s){ s=String(s).trim().replace(/\s/g,'').replace('−','-'); if(!s) return null; if(s.includes(',')){ s=s.replace(/\./g,'').replace(',','.'); } const v=Number(s); return isFinite(v)?v:NaN; }
+function parseNum(s){ s=String(s).trim().replace(/\s/g,'').replace('−','-'); if(!s) return null;
+  if(s.includes(',')){ s=s.replace(/\./g,'').replace(',','.'); }              // 1.000,5 → 1000.5 ; 7,5 → 7.5
+  else if(/^-?[1-9]\d{0,2}(\.\d{3})+$/.test(s)){ s=s.replace(/\./g,''); }    // 7.000 → 7000 ; 12.500 → 12500 (punto de miles)
+  const v=Number(s); return isFinite(v)?v:NaN; }
 
 /* ---------- modelo físico (funciones puras) ---------- */
 function model(inp){
@@ -448,12 +451,26 @@ function solve(u,mode){
     for(const id of ORDER[mode]){ const [t,need,fn]=RULES[id];
       if(v[t]==null && need.every(n=>v[n]!=null)){ const val=fn(v); if(isFinite(val)){ v[t]=val; src[t]='calc'; trace.push({id,t}); again=true; break; } } } }
   // comprobación de coherencia
-  const conflicts=new Set();
-  for(const id of ORDER[mode]){ const [t,need,fn]=RULES[id]; if(v[t]!=null&&need.every(n=>v[n]!=null)){ const val=fn(v); if(Math.abs(val-v[t])>2e-3*Math.max(Math.abs(val),Math.abs(v[t]))){ [t,...need].forEach(k=>{ if(src[k]==='user') conflicts.add(k); }); } } }
+  // > 1 %: datos incompatibles; entre 0,0001 % y 1 %: datos redondeados (se resuelven quitando el dato menos fiable, ver solveR)
+  const conflicts=new Set(), rounded=[];
+  for(const id of ORDER[mode]){ const [t,need,fn]=RULES[id]; if(v[t]!=null&&need.every(n=>v[n]!=null)){ const val=fn(v), rel=Math.abs(val-v[t])/Math.max(Math.abs(val),Math.abs(v[t]));
+      const keys=[t,...need].filter(k=>src[k]==='user');
+      if(rel>1e-2) keys.forEach(k=>conflicts.add(k)); else if(rel>1e-6&&keys.length) rounded.push({keys,rel}); } }
   // validez física de lo calculado
   for(const k of KEYS) if(src[k]==='calc'&&!(v[k]>0)) invalid.push(k);
   if(v.eta!=null&&src.eta==='calc'&&!(v.eta<1)) invalid.push('eta');
-  return {v,src,trace,invalid,conflicts:[...conflicts]};
+  return {v,src,trace,invalid,conflicts:[...conflicts],rounded};
+}
+// Resuelve admitiendo datos redondeados: si dos datos tuyos difieren menos de un 1 % (p. ej. η = 0,43 con Tc y Tf),
+// se deja de usar el dato «redondeado» (por este orden: η, P, W, Qf, Qc, f, Tf, Tc) y se calcula con los demás.
+const DROP=['eta','P','W','Qf','Qc','f','Tf','Tc'];
+function solveR(u,mode){
+  let uu={...u}, s=solve(uu,mode); const approx=[];
+  for(let k=0;k<4&&!s.invalid.length&&!s.conflicts.length&&s.rounded.length;k++){
+    const cand=new Set(s.rounded.flatMap(r=>r.keys)); const drop=DROP.find(x=>cand.has(x)&&uu[x]!=null); if(!drop) break;
+    const s2=solve({...uu,[drop]:null},mode); if(s2.v[drop]==null) break;
+    approx.push({k:drop,user:uu[drop],exact:s2.v[drop]}); uu={...uu,[drop]:null}; s=s2; }
+  s.approx=approx; return s;
 }
 
 /* ---------- casos ---------- */
@@ -524,7 +541,7 @@ function dispStr(k,x){ if(x==null||!isFinite(x)) return '';
   if(k==='Tc'||k==='Tf') return ftrim(x,2);
   if(k==='eta') return st.mode==='motor'?ftrim(x,2):ftrim(x,3);
   if(k==='f') return ftrim(x,4);
-  const a=Math.abs(x); return ftrim(x, a>=100?1:a>=1?3:5); }
+  return ftrim(x, Math.max(EU.d,0)); }
 function unitOf(k){ if(k==='Tc'||k==='Tf') return st.tu==='K'?'K':'°C'; if(k==='eta') return effLabel().u; if(k==='Qc'||k==='W'||k==='Qf') return EUN[st.eu]; if(k==='f') return st.fu===1?'/s':'/min'; if(k==='P') return st.pu===1?'W':'kW'; return ''; }
 function buildFields(){
   const groups=[
@@ -555,13 +572,13 @@ function renderFields(){
   $('#effHint').innerHTML= st.mode==='motor'?'η = 1 − T<sub>f</sub>/T<sub>c</sub> = W/Q<sub>c</sub>':st.mode==='frigo'?'COP = T<sub>f</sub>/(T<sub>c</sub> − T<sub>f</sub>) = Q<sub>f</sub>/W':'COP = T<sub>c</sub>/(T<sub>c</sub> − T<sub>f</sub>) = Q<sub>c</sub>/W';
   $('#tUnit').value=st.tu; $('#eUnit').value=String(st.eu); $('#fUnit').value=String(st.fu); $('#pUnit').value=String(st.pu);
   for(const k of KEYS){
-    const fd=$('#fd-'+k), inp=$('#in-'+k), src=sol.src[k];
+    const fd=$('#fd-'+k), inp=$('#in-'+k), src= (sol.approx||[]).some(a=>a.k===k) ? 'calc' : sol.src[k];
     const bad=sol.conflicts.includes(k)||sol.invalid.includes(k)||(st.u[k]!=null&&isNaN(st.u[k]));
     fd.className='field k-'+KIND[k]+(bad?' bad':src==='user'?' user':src==='calc'?' calc':'');
     $('#un-'+k).textContent=unitOf(k);
     if(document.activeElement!==inp){
       const val= src? toDisp(k,sol.v[k]) : null;
-      inp.value= (st.u[k]!=null&&isNaN(st.u[k]))? inp.value : dispStr(k,val);
+      inp.value= (st.u[k]!=null&&isNaN(st.u[k]))? inp.value : (src==='user'&&(k==='Qc'||k==='W'||k==='Qf')? ftrim(val,4) : dispStr(k,val));
     }
   }
 }
@@ -578,9 +595,9 @@ const Tc_=sbc('T','c','#b4225a'), Tf_=sbc('T','f','#1f72c0'), Qc_=sbc('Q','c','#
 const COPf_=`<msub><mi>COP</mi><mtext>frig</mtext></msub>`, COPb_=`<msub><mi>COP</mi><mtext>bomba</mtext></msub>`;
 const V_=i=>sb('V',String(i)), p_=i=>sb('p',String(i));
 const nK=v=>mn(ftrim(v,2))+mt(' K');
-let EU={f:1,n:'J'};
-const nE=(vJ,d)=>mn(fnum(vJ/EU.f, d==null?dE(vJ/EU.f):d))+mt(' '+EU.n);
-const fE=(vJ,d)=>fnum(vJ/EU.f, d==null?dE(vJ/EU.f):d)+' '+EU.n;
+let EU={f:1,n:'J',d:0};
+const nE=(vJ,d)=>mn(fnum(vJ/EU.f, d==null?EU.d:d))+mt(' '+EU.n);
+const fE=(vJ,d)=>fnum(vJ/EU.f, d==null?EU.d:d)+' '+EU.n;
 function fPow(w){ const a=Math.abs(w); return a>=1e6?fnum(w/1e6,2)+' MW':a>=1e3?fnum(w/1e3,2)+' kW':fnum(w,1)+' W'; }
 const nPw=w=>{const s=fPow(w).split(' '); return mn(s[0])+mt(' '+s[1]);};
 const nF=f=> st.fu===60 ? fr(mn(ftrim(f*60,3)),mn('60'))+mt(' s⁻¹') : mn(ftrim(f,4))+mt(' s⁻¹');
@@ -657,7 +674,7 @@ function phaseText(m,i){
     eq=MB(Qs,EQ,mn('0'),mo('\u2003⇒\u2003'),Ws,EQ,MI,Us)+MB(Ws,EQ,fr(mi('n')+mi('R'),mi('γ')+MI+mn('1')),pr(sb('T',a+'')+MI+sb('T',b+'')))+MB(EQ,fr(mn(fnum(m.nR,4)),mn(fnum(m.g-1,3))),DOT,pr(mn(ftrim(ph.Ta,2))+MI+mn(ftrim(ph.Tb,2))))+MB(EQ,nE(ph.W));
     if(ph.exp){
       what=`<p>El cilindro se aísla: <b>no entra ni sale calor</b>. El gas sigue expandiéndose y el trabajo que hace sale de su propia energía interna.</p><p>Por eso <b>se enfría de ${tK(ph.Ta)} a ${tK(ph.Tb)}</b>. La curva es más inclinada que la isoterma (p·V<sup>γ</sup> = cte).</p>`;
-      real= m.rev? 'En la máquina real esta fase la hace la <b>válvula de expansión</b>: el refrigerante pierde presión y temperatura de golpe.' : 'En un motor real: la expansión de los gases en la turbina o en el cilindro tras la combustión.';
+      real= m.rev? 'En el ciclo ideal es una expansión que da trabajo. En un frigorífico real se sustituye por una <b>válvula de expansión</b>: el refrigerante pierde presión y temperatura de golpe, pero la válvula no da trabajo y no es reversible. Es una de las razones por las que la máquina real rinde menos que la de Carnot.' : 'En un motor real: la expansión de los gases en la turbina o en el cilindro tras la combustión.';
     } else {
       what=`<p>El cilindro sigue aislado y <b>el exterior comprime el gas</b> sin intercambio de calor.</p><p>Todo el trabajo recibido aumenta la energía interna, así que <b>se calienta de ${tK(ph.Ta)} a ${tK(ph.Tb)}</b> y el ciclo ${m.rev?'llega a la temperatura del foco caliente':'vuelve al punto 1'}.</p>`;
       real= m.rev? 'En la máquina real es el <b>compresor</b>, el único elemento que consume energía eléctrica: es el W que pagas.' : 'En un motor real: la compresión de la mezcla o del agua de alimentación antes de recibir calor.';
@@ -668,8 +685,9 @@ function phaseText(m,i){
 
 /* ---------- recalcular ---------- */
 function recompute(){
-  const sol=solve(st.u,st.mode); st.sol=sol; const v=sol.v;
-  EU={f:st.eu,n:EUN[st.eu]};
+  const sol=solveR(st.u,st.mode); st.sol=sol; const v=sol.v;
+  // decimales comunes: los que necesita la energía más pequeña (así 594,1 − 500,0 = 94,1 cuadra a la vista)
+  { const es=[v.Qc,v.W,v.Qf].filter(x=>x!=null&&isFinite(x)&&x>0).map(x=>x/st.eu); EU={f:st.eu,n:EUN[st.eu],d: es.length?dE(Math.min(...es)):0}; }
   const hasT=v.Tc!=null&&v.Tf!=null&&!sol.invalid.includes('Tc')&&!sol.invalid.includes('Tf');
   st.nominal= hasT && v.Qc==null;
   st.m= hasT ? model({mode:st.mode,Tc:v.Tc,Tf:v.Tf,E:v.Qc!=null?v.Qc:1000,g:st.g,r:st.r,p1:st.p1*1e3,f:v.f||0}) : {ok:false,err:'Faltan las temperaturas de los focos.'};
@@ -684,7 +702,7 @@ function recompute(){
   else if(!hasT){ cls='miss'; txt='Faltan datos: con '+[v.Tc==null?'T<sub>c</sub>':'',v.Tf==null?'T<sub>f</sub>':''].filter(Boolean).join(' o ')+' desconocida hacen falta dos de estas tres: T<sub>c</sub>, T<sub>f</sub> y '+effName()+' (o dos energías para obtener '+effName()+').'; }
   else if(!st.m.ok){ cls='bad'; txt=st.m.err; }
   else if(st.nominal){ cls='miss'; txt='Focos y eficiencia resueltos. Falta un dato de energía (Q<sub>c</sub>, W o Q<sub>f</sub>) para calcular las energías: el ciclo se dibuja con Q<sub>c</sub> = 1.000 J de ejemplo.'; }
-  else { const nU=KEYS.filter(k=>sol.src[k]==='user').length, nC=KEYS.filter(k=>sol.src[k]==='calc').length; txt=`Datos completos: ${nU} datos tuyos y ${nC} calculados.${v.f==null?' Añade f o P si quieres la potencia.':''}`; }
+  else { const nU=KEYS.filter(k=>sol.src[k]==='user').length, nC=KEYS.filter(k=>sol.src[k]==='calc').length; txt=`Datos completos: ${nU} datos tuyos y ${nC} calculados.${sol.approx.length?' <b>Datos redondeados:</b> '+sol.approx.map(a=>`pusiste ${nameOf(a.k)} = ${dispStr(a.k,toDisp(a.k,a.user))}${unitOf(a.k)?'\u00a0'+unitOf(a.k):''} y con el resto de datos sale ${dispStr(a.k,toDisp(a.k,a.exact))}${unitOf(a.k)?'\u00a0'+unitOf(a.k):''} (diferencia ${fnum(100*Math.abs(a.exact-a.user)/Math.abs(a.exact),2)} %, por redondeo); se usa el valor exacto.`).join(' '):''}${v.f==null?' Añade f o P si quieres la potencia.':''}`; }
   stt.className='status '+cls; stt.innerHTML=txt;
   if(!st.m.ok&&st.playing) stopAnim();
   st.lastPhase=-1; renderAll(); updBtn();
@@ -745,10 +763,16 @@ let PX=null;
    Escala fija para todos los casos (así se aprecia la diferencia). No está a escala real: los valores numéricos son los del modelo. */
 function sat(x,c){ return 1-Math.exp(-x/c); }
 function dispGeom(m){
-  const Lu=0.6+0.6*sat(Math.log(m.r),0.9), La=0.25+0.75*sat(Math.log(m.Tc/m.Tf),0.5);
-  const un=Math.hypot(1,0.45), an=Math.hypot(0.3,1), u=[1/un*Lu,0.45/un*Lu], a=[0.3/an*La,1/an*La];
+  // Horizontal: el avance en V de cada lado es una función creciente F de su relación real de volúmenes
+  // (isoterma: ×r; adiabática: ×k, con k = (Tc/Tf)^(1/(γ−1))). Así el orden de V1…V4 en el eje es SIEMPRE el real
+  // (p. ej. si V4 > V2, el 4 queda a la derecha del 2), y F se satura para que el ciclo no se alargue.
+  // Vertical: pendientes fijas (isoterma suave, adiabática empinada) para que se lea como en el libro.
+  // Es un esquema: no está a escala y el eje de presiones no lleva valores.
+  const F=x=>0.12+0.9*sat(x,1.1);
+  const xu=F(Math.log(m.r)), xa=F(Math.log(m.Tc/m.Tf)/(m.g-1));
+  const u=[xu,0.45*xu], a=[xa,1.6*xa];
   const P1=[0,0], P2=u, P4=a, P3=[u[0]+a[0],u[1]+a[1]];
-  const XM=1.2/un+0.3/an, YM=1.2*0.45/un+1/an;         // tamaño máximo posible (Lu = 1,2; La = 1)
+  const XM=Math.max(1.55,P3[0]), YM=Math.max(1.55,P3[1]);   // escala fija (se reduce solo si el ciclo no cabe)
   return {V:[P1,P2,P3,P4], XM, YM};
 }
 function bez(A,B,kappa,u){ const K=[A[0],B[1]], Mx=(A[0]+B[0])/2, My=(A[1]+B[1])/2, C=[Mx+kappa*(K[0]-Mx), My+kappa*(K[1]-My)];
@@ -767,7 +791,7 @@ function drawPlot(){
   if(schem){
     // caja del ciclo dentro del área (deja sitio a la derecha para las etiquetas de los focos, como el libro)
     const bx=M.l+0.1*iw, bw=(narrow?0.62:0.66)*iw, by=M.t+0.06*ih, bh=0.86*ih;
-    const G=dispGeom(m), sc=Math.min(bw/G.XM, bh/G.YM), ox=bx+(bw-G.XM*sc)/2*0.4, oy=by;
+    const G=dispGeom(m), sc=Math.min(bw/G.XM, bh/G.YM), ox=bx+(bw-G.XM*sc)/2*0.4, oy=by+Math.max(0,(bh-G.V[2][1]*sc)/2)*0.8;
     const S=([x,y])=>({x:ox+x*sc, y:oy+y*sc});
     pos=sv=>{ const i=Math.min(3,Math.floor(sv)), t=sv-i; return S(geomPt(G,m.phases[i],t)); };
     vpos=i=>S(G.V[i]);
@@ -838,7 +862,12 @@ function drawPlot(){
     }
   });
   if(pxA>4500&&thick>24){
-    if(schem){ const w=narrow?28:40; labs+=`<path d="M${Cx-w/2} ${Cy-4} H${Cx+w/2-9} V${Cy-9} L${Cx+w/2+3} ${Cy} L${Cx+w/2-9} ${Cy+9} V${Cy+4} H${Cx-w/2}Z" fill="${m.rev?'#1f72c0':'#b4225a'}" opacity=".75" transform="${m.rev?`rotate(180 ${Cx} ${Cy})`:''}"/><text class="qlab w" x="${Cx}" y="${Cy+24}" text-anchor="middle">W${narrow?'':` ${m.rev?'consumido':'neto'}`}${st.nominal||narrow||!st.num?'':` <tspan font-weight="400">${fE(m.W)}</tspan>`}</text>`; }
+    if(schem){ const w=narrow?28:40;
+      const kl=[0,1,2,3].map(i=>{const q=vpos(i); const cxv=[0,1,2,3].reduce((a,j)=>a+vpos(j).x,0)/4, cyv=[0,1,2,3].reduce((a,j)=>a+vpos(j).y,0)/4, dx=q.x-cxv, dy=q.y-cyv, L=Math.hypot(dx,dy)||1; return {x:q.x+dx/L*15,y:q.y+dy/L*15};});
+      const free=y=>kl.every(q=>Math.abs(q.y-y)>16||Math.abs(q.x-Cx)>62);
+      const ty= free(Cy+24)?Cy+24 : free(Cy-14)?Cy-14 : null;
+      labs+=`<path d="M${Cx-w/2} ${Cy-4} H${Cx+w/2-9} V${Cy-9} L${Cx+w/2+3} ${Cy} L${Cx+w/2-9} ${Cy+9} V${Cy+4} H${Cx-w/2}Z" fill="${m.rev?'#1f72c0':'#b4225a'}" opacity=".75" transform="${m.rev?`rotate(180 ${Cx} ${Cy})`:''}"/>`;
+      if(ty!=null) labs+=`<text class="qlab w" x="${Cx}" y="${ty}" text-anchor="middle">W${narrow?'':` ${m.rev?'consumido':'neto'}`}${st.nominal||narrow||!st.num?'':` <tspan font-weight="400">${fE(m.W)}</tspan>`}</text>`; }
     else labs+=`<text class="qlab w" x="${Cx}" y="${Cy+4}" text-anchor="middle">W ${m.rev?'consumido':'neto'} (área)</text>`;
   }
   // vértices
@@ -878,7 +907,7 @@ function drawNote(){
 function drawPhase(){
   const m=st.m;
   if(!m.ok){ ['cP','cV','cT'].forEach(id=>$('#'+id).textContent='—'); $('#ptabs').innerHTML=''; $('#phStack').innerHTML='<div class="pv on"><h3 class="ph-t">Completa los datos</h3><p>Introduce al menos las temperaturas de los focos (o los datos que permitan calcularlas).</p></div>'; $('#psStack').innerHTML=''; $('#realStack').innerHTML=''; $('#ps').innerHTML=''; return; }
-  const cur=stateAt(m,st.s).i, dd=dE(m.Qc/EU.f), fx=v=>st.nominal||!st.num?'':fE(v,dd);
+  const cur=stateAt(m,st.s).i, dd=EU.d, fx=v=>st.nominal||!st.num?'':fE(v,dd);
   $('#ptabs').innerHTML=m.phases.map((p,j)=>{const tj=phaseText(m,j); return `<button data-i="${j}" aria-pressed="${j===cur}"><b>${tj.a}→${tj.b}</b><small>${tj.short}</small></button>`;}).join('');
   $$('#ptabs button').forEach(b=>b.addEventListener('click',()=>{ stopAnim(); st.started=true; updBtn(); st.s=+b.dataset.i+0.3; st.snapped=false; renderPoint(); }));
   let main='', pis='', real='';
@@ -984,7 +1013,7 @@ function drawCalc(){
   const given=KEYS.filter(k=>sol.src[k]==='user');
   if(!given.length){ $('#calcSteps').innerHTML='<p class="small">Introduce datos arriba: aquí aparecerá la resolución paso a paso.</p>'; $('#tStates').innerHTML=''; $('#tBal').innerHTML=''; return; }
   const gv=k=>{ const x=toDisp(k,v[k]); return `<span class="dv k-${KIND[k]}">${nameOf(k)} = ${dispStr(k,x)}${unitOf(k)?' '+unitOf(k):''}</span>`; };
-  steps.push(['Datos',`${given.map(gv).join(' · ')}`,'']);
+  steps.push(['Datos',`${given.map(gv).join(' · ')}${sol.approx&&sol.approx.length?`<br><span class="small">${sol.approx.map(a=>`${nameOf(a.k)} = ${dispStr(a.k,toDisp(a.k,a.user))}${unitOf(a.k)?'\u00a0'+unitOf(a.k):''} estaba redondeado: se calcula su valor exacto con el resto de datos.`).join(' ')}</span>`:''}`,'']);
   if(st.tu==='C'&&(sol.src.Tc==='user'||sol.src.Tf==='user')){
     const parts=[]; if(sol.src.Tc==='user') parts.push(Tc_+EQ+mn(ftrim(v.Tc-K0,2))+PL+mn('273,15')+EQ+nK(v.Tc)); if(sol.src.Tf==='user') parts.push(Tf_+EQ+mn(ftrim(v.Tf-K0,2))+PL+mn('273,15')+EQ+nK(v.Tf));
     steps.push(['Pasar a kelvin','Las fórmulas de Carnot solo funcionan con temperatura absoluta.',MB(parts.join(mt('  ')))]);
@@ -1004,7 +1033,7 @@ function drawCalc(){
   $('#calcSteps').innerHTML=steps.map(([h,p,x],i)=>`<div class="step"><h3>${i+1}. ${h}</h3><p>${p}</p>${x}</div>`).join('');
   if(!m.ok||st.nominal){ $('#tStates').innerHTML=''; $('#tBal').innerHTML=''; return; }
   $('#tStates').innerHTML=`<thead><tr><th>Punto</th><th class="num">p</th><th class="num">V</th><th class="num">T</th></tr></thead><tbody>${[0,1,2,3].sort((a,b)=>m.lab[a]-m.lab[b]).map(i=>{const x=m.V[i]; return `<tr><td>${m.lab[i]}</td><td class="num">${fP(m.P[i])}</td><td class="num">${fV(x)}</td><td class="num">${fT(m.T[i])}</td></tr>`;}).join('')}</tbody>`;
-  const d=dE(m.Qc/EU.f), rd=x=>Math.round(x/EU.f*10**d)/10**d;
+  const d=EU.d, rd=x=>Math.round(x/EU.f*10**d)/10**d;
   const rows=m.phases.map((ph,i)=>{const t=phaseText(m,i); return {lab:`${t.a}→${t.b}`,name:t.name,Q:rd(ph.Q),W:rd(ph.W),U:rd(ph.dU)};});
   const sum=k=>Math.round(rows.reduce((a,r)=>a+r[k],0)*10**d)/10**d, cur=stateAt(m,st.s).i;
   $('#tBal').innerHTML=`<thead><tr><th>Fase</th><th>Proceso</th><th class="num">Q (${EU.n})</th><th class="num">W (${EU.n})</th><th class="num">ΔU (${EU.n})</th></tr></thead><tbody>${rows.map((r,i)=>`<tr${i===cur?' class="on"':''}><td>${r.lab}</td><td>${r.name}</td><td class="num">${fnum(r.Q,d)}</td><td class="num">${fnum(r.W,d)}</td><td class="num">${fnum(r.U,d)}</td></tr>`).join('')}<tr class="tot"><td>Ciclo</td><td>Total</td><td class="num">${fnum(sum('Q'),d)}</td><td class="num">${fnum(sum('W'),d)}</td><td class="num">${fnum(sum('U'),d)}</td></tr></tbody>`;
@@ -1034,7 +1063,7 @@ function renderAll(){
   renderFields(); drawNote(); drawPlot(); drawPhase(); drawCoord(); drawPiston(); drawMachine(); drawCalc(); renderExamples();
   if(st.m.ok) st.lastPhase=stateAt(st.m,st.s).i;
 }
-window.__carnot={model,stateAt,solve,st};
+window.__carnot={model,stateAt,solve,solveR,parseNum,st};
 
 buildFields();
 $('#gas').value=String(st.g); $('#rR').value=st.r; $('#pR').value=st.p1;
