@@ -890,10 +890,24 @@ function setFromPointer(e){
   let best=null,bd=1e9; for(const p of st.samples){const d=(p.x-px)**2+(p.y-py)**2; if(d<bd){bd=d;best=p;}}
   st.s=best.s; st.snapped=false; renderPoint();
 }
-let drag=false; const dg=$('#dg');
-dg.addEventListener('pointerdown',e=>{ if(!st.m||!st.m.ok) return; if(st.playing) stopAnim(); st.started=true; updBtn(); drag=true; try{dg.setPointerCapture(e.pointerId);}catch(_){} setFromPointer(e); });
-dg.addEventListener('pointermove',e=>{ if(drag) setFromPointer(e); });
-['pointerup','pointercancel','lostpointercapture'].forEach(t=>dg.addEventListener(t,()=>drag=false));
+let drag=false, touch=null; const dg=$('#dg');
+// Ratón / lápiz: pulsar pausa la animación y coloca el punto; arrastrar lo mueve.
+// Táctil (móvil): si la animación está en marcha, tocar o deslizar NO la para (solo el botón Pausa).
+//   En pausa: un toque coloca el punto; arrastrar en horizontal lo mueve; deslizar en vertical desplaza la página.
+function startDrag(e){ if(st.playing) stopAnim(); st.started=true; updBtn(); drag=true; try{dg.setPointerCapture(e.pointerId);}catch(_){} setFromPointer(e); }
+dg.addEventListener('pointerdown',e=>{ if(!st.m||!st.m.ok) return;
+  if(e.pointerType==='touch'){ touch= st.playing ? null : {id:e.pointerId,x:e.clientX,y:e.clientY}; return; }
+  startDrag(e); });
+dg.addEventListener('pointermove',e=>{
+  if(drag){ setFromPointer(e); return; }
+  if(touch&&e.pointerId===touch.id){ const dx=e.clientX-touch.x, dy=e.clientY-touch.y;
+    if(Math.abs(dy)>8&&Math.abs(dy)>=Math.abs(dx)){ touch=null; return; }        // gesto vertical: es desplazar la página
+    if(Math.abs(dx)>8&&Math.abs(dx)>Math.abs(dy)){ touch=null; startDrag(e); } } // gesto horizontal: arrastrar el punto
+});
+dg.addEventListener('pointerup',e=>{
+  if(touch&&e.pointerId===touch.id){ const moved=Math.hypot(e.clientX-touch.x,e.clientY-touch.y); touch=null; if(moved<=8&&!st.playing){ startDrag(e); } }
+  drag=false; });
+['pointercancel','lostpointercapture'].forEach(t=>dg.addEventListener(t,()=>{ drag=false; touch=null; }));
 dg.addEventListener('keydown',e=>{ const map={ArrowRight:1,ArrowUp:1,ArrowLeft:-1,ArrowDown:-1}; if(!(e.key in map)||!st.m.ok) return; e.preventDefault(); if(st.playing) stopAnim(); st.started=true; updBtn(); st.s=(((st.s+map[e.key]*(e.shiftKey?0.25:0.02))%4)+4)%4; st.snapped=Math.abs(st.s-Math.round(st.s))<1e-9; renderPoint(); });
 function drawNote(){
   const m=st.m;
